@@ -606,3 +606,22 @@ button.medal-card:active { transform: scale(.97); }
 .confetti b:nth-child(3n+1) { color: #f3d68f; }
 @keyframes rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(var(--x), -105vh); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .party.lose .party-m, .party.lose .burst { animation: none; } }
+/* 무승부 (턱돌이 + 동글이) */
+.party.draw { background: rgba(36,14,30,.58); }
+.party.draw .burst { background: repeating-conic-gradient(rgba(230,230,240,.28) 0 10deg, rgba(230,230,240,0) 10deg 20deg); }
+.duo { display: flex; justify-content: center; align-items: flex-end; gap: 0; }
+.party.draw .party-m { height: 170px; }
+.party.draw .party-m.tuk { animation: fromL .7s cubic-bezier(.2,1.4,.4,1) both, hiL 1.6s .8s ease-in-out infinite; }
+.party.draw .party-m.dong { height: 160px; margin-left: -18px; animation: fromR .7s cubic-bezier(.2,1.4,.4,1) both, hiR 1.6s .8s ease-in-out infinite; }
+@keyframes fromL { from { transform: translateX(-160px) rotate(-14deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fromR { from { transform: translateX(160px) rotate(14deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hiL { 0%, 100% { transform: rotate(0); } 25% { transform: translate(8px, -14px) rotate(8deg); } 50% { transform: rotate(0); } }
+@keyframes hiR { 0%, 100% { transform: rotate(0); } 25% { transform: translate(-8px, -14px) rotate(-8deg); } 50% { transform: rotate(0); } }
+.party.draw .party-win { background: linear-gradient(180deg, #ffffff, #e3e6ee 45%, #aeb4c4); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 3px 0 #5a2a48) drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+.party.draw .party-card p { color: #f3d68f; }
+.party.draw .party-card p.sub { font-size: 13.5px; font-weight: 600; color: #f1e8ee; margin-top: 0; animation-delay: .8s; }
+.m-duo { display: flex; flex: none; }
+.m-duo .mascot { height: 56px; }
+.m-duo .mascot + .mascot { margin-left: -12px; }
+@media (prefers-reduced-motion: reduce) { .party.draw .party-m { animation: none; } }
