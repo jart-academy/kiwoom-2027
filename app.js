@@ -169,6 +169,7 @@ function renderWho() {
 function renderLogin() {
   $('#view').innerHTML = `
     <div class="card">
+      <img class="login-logo" src="icons/emblem.png" alt="키움 히어로즈 엠블럼">
       <h2>가족 로그인</h2>
       <p class="muted small">가족 공용 비밀번호를 입력하면 셋이 같은 기록을 함께 봅니다. 한 번만 입력하면 돼요.<br>
       <b>처음 로그인하는 사람</b>이 입력한 비밀번호가 가족 비밀번호가 돼요 (6자 이상).</p>
@@ -220,6 +221,7 @@ function renderSchedule() {
           <div class="eyebrow gold">NEXT GAME${next.home ? ' · 고척 홈' : ' · 원정'}</div>
           <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}</div>
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
+          ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
         <div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>
       </div>
@@ -320,6 +322,12 @@ function listItem(g) {
 function openSheet(key) { S.openKey = key; S.editRes = false; renderSheet(); }
 function closeSheet() { S.openKey = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; s.dataset.key = ''; }
 
+// 선발투수 (KBO가 전날 밤 발표하면 자동으로 들어옴)
+function spLine(g) {
+  if (!g.sp) return '';
+  return `<div class="sp-line"><span class="lbl">선발</span><span><small>키움</small><b>${esc(g.sp.our || '미정')}</b></span><i>vs</i><span><small>${esc(g.opp)}</small><b>${esc(g.sp.their || '미정')}</b></span></div>`;
+}
+
 function renderSheet() {
   const g = S.games.find(x => x.key === S.openKey);
   if (!g) return closeSheet();
@@ -350,7 +358,8 @@ function renderSheet() {
         </div>
       </div>
       ${upcoming ? `<div class="foil dday sm"><b class="num">${ddTxt}</b><small>${ddSub}</small></div>` : ''}
-    </div>`;
+    </div>
+    ${spLine(g)}`;
 
   const goBtn = upcoming ? (going ? `
     <div class="ticket">

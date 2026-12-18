@@ -1,10 +1,10 @@
 // 오프라인에서도 열리도록 앱 파일을 저장해 둡니다.
 // 파일을 고친 뒤 배포할 때는 VERSION 숫자를 올려 주세요.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `heroes2027-${VERSION}`;
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './games.js', './schedule.js', './store.js', './config.js',
-  './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './manifest.webmanifest', './icons/favicon-64.png', './icons/emblem.png', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', e => {

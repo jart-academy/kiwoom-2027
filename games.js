@@ -70,7 +70,7 @@ function finalize(x, u, extra) {
   return {
     ...x, status, result, our, their, src,
     attend, memo: u.memo || '', movedTo: makeup ? makeup.split('|')[0] : null,
-    time: x.auto?.time || null, manual: u,
+    time: x.auto?.time || null, sp: x.auto?.sp || null, manual: u,
   };
 }
 

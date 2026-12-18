@@ -60,6 +60,40 @@ function parseRows(rows) {
   return games;
 }
 
+// 오늘·내일 경기의 선발투수 (KBO는 전날 경기 후 다음 날 선발을 발표)
+const kstDate = (plusDays = 0) => new Date(Date.now() + 9 * 3600e3 + plusDays * 86400e3).toISOString().slice(0, 10);
+async function fetchStarters(date) {
+  const body = new URLSearchParams({ leId: '1', srId: '0,1,3,4,5,6,7,8,9', date: date.replaceAll('-', '') });
+  const r = await fetch(`${BASE}/ws/Main.asmx/GetKboGameList`, {
+    method: 'POST', body,
+    headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Referer: `${BASE}/` },
+  });
+  if (!r.ok) throw new Error(`starters ${date}: HTTP ${r.status}`);
+  const text = (await r.text()).replace(/^\uFEFF/, '');
+  if (!text.trimStart().startsWith('{')) return [];
+  return (JSON.parse(text).game || []).filter(g => g.AWAY_ID === TEAM_ID || g.HOME_ID === TEAM_ID).map(g => {
+    const home = g.HOME_ID === TEAM_ID, nm = x => String(x ?? '').trim() || null;
+    const away = nm(g.T_PIT_P_NM), homeP = nm(g.B_PIT_P_NM);
+    return { dh: +String(g.G_ID).slice(-1) || 0, our: home ? homeP : away, their: home ? away : homeP };
+  });
+}
+async function addStarters(games, prevGames) {
+  const k = g => `${g.date}|${g.opp}|${g.dh || 1}`;
+  const prev = new Map((prevGames || []).filter(g => g.sp).map(g => [k(g), g.sp]));
+  for (const g of games) if (prev.has(k(g))) g.sp = prev.get(k(g));
+  for (const date of process.env.SP_DATES?.split(',') || [kstDate(0), kstDate(1)]) {
+    const mine = games.filter(g => g.date === date && g.status !== 'canceled');
+    if (!mine.length) continue;
+    try {
+      const list = await fetchStarters(date);
+      for (const g of mine) {
+        const m = list.find(x => x.dh === (g.dh || 0)) || (mine.length === 1 ? list[0] : null) || list[(g.dh || 1) - 1];
+        if (m && (m.our || m.their)) { g.sp = { our: m.our, their: m.their }; console.log(`starters ${date} vs ${g.opp}: ${m.our} / ${m.their}`); }
+      }
+    } catch (e) { console.error('starters failed:', e.message); }
+  }
+}
+
 async function updateResults() {
   const all = [];
   let published = false;
@@ -70,6 +104,7 @@ async function updateResults() {
     all.push(...parseRows(rows));
   }
   const prev = JSON.parse(await readFile(out('results.json'), 'utf8').catch(() => '{}'));
+  if (published) await addStarters(all, prev.games);
   const data = { season: SEASON, updatedAt: nowIso(), published, source: 'KBO 공식 홈페이지', games: published ? all : prev.games || [] };
   await save('results.json', data, 'games');
   const f = all.filter(g => g.status === 'final');
