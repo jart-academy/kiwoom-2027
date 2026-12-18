@@ -10,7 +10,7 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const RES_TXT = { W: '승', L: '패', D: '무' };
 
 const S = {
-  tab: localStorage.getItem('tab') || 'schedule',
+  tab: new URLSearchParams(location.search).get('tab') || localStorage.getItem('tab') || 'schedule',
   me: localStorage.getItem('me'),
   month: null,
   auto: null, standings: null,
@@ -29,6 +29,77 @@ const fmtDate = (d, withDow = true) => {
   return `${m}/${dd}${withDow ? ` (${DOW[w]})` : ''}`;
 };
 const daysUntil = d => Math.round((new Date(d + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5);
+
+/* ---------------- 앱 설치 ---------------- */
+let installPrompt = null;
+const prefs = JSON.parse(localStorage.getItem('prefs') || '{}');
+const savePrefs = () => localStorage.setItem('prefs', JSON.stringify(prefs));
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function inAppBrowser() {
+  const ua = navigator.userAgent;
+  if (/KAKAOTALK/i.test(ua)) return '카카오톡';
+  if (/NAVER\(inapp|; NAVER/i.test(ua)) return '네이버 앱';
+  if (/Instagram/i.test(ua)) return '인스타그램';
+  if (/FBAN|FBAV/i.test(ua)) return '페이스북';
+  if (/\bLine\//i.test(ua)) return '라인';
+  if (/DaumApps/i.test(ua)) return '다음 앱';
+  if (/; wv\)/.test(ua) && /Android/.test(ua)) return '앱';
+  if (/Whale\//i.test(ua) && /Android/i.test(ua)) return '웨일';
+  return null;
+}
+const needsChrome = () => {
+  const ua = navigator.userAgent;
+  return /Android/i.test(ua) && (!!inAppBrowser() || !/Chrome\//.test(ua) || /SamsungBrowser|Whale|EdgA|OPR|Firefox/i.test(ua));
+};
+const needsSafari = () => isIOS() && (!!inAppBrowser() || /CriOS|FxiOS|EdgiOS|NAVER|KAKAOTALK/i.test(navigator.userAgent));
+function openExternally() {
+  const u = new URL(location.href);
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) {
+    location.href = `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=${u.protocol.replace(':', '')};package=com.android.chrome;end`;
+  } else if (/KAKAOTALK/i.test(ua)) {
+    location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u.href);
+  } else {
+    alert('오른쪽 아래(또는 위)의 공유 버튼 → "Safari로 열기"를 눌러 주세요.');
+  }
+}
+function installMode() {
+  if (isStandalone()) return null;
+  if (installPrompt) return 'install';
+  if (needsChrome()) return 'chrome';
+  if (needsSafari()) return 'safari';
+  if (isIOS()) return 'ios';
+  return null;
+}
+function installBanner() {
+  const mode = installMode();
+  if (!mode || prefs.installHidden) return '';
+  const sub = { install: '홈 화면에서 바로 열리고, 주소창 없이 앱처럼 써요', chrome: 'Chrome에서 열면 설치할 수 있어요',
+    safari: 'Safari에서 열면 홈 화면에 추가할 수 있어요', ios: '아래 공유 버튼 <b>⬆︎</b> → <b>홈 화면에 추가</b>' }[mode];
+  const btn = mode === 'install' ? '<button class="btn" data-action="install">앱으로 설치하기</button>'
+    : mode === 'chrome' ? '<button class="btn" data-action="open-ext">Chrome으로 열기</button>'
+    : mode === 'safari' ? '<button class="btn" data-action="open-ext">Safari로 열기</button>' : '';
+  return `<section class="card install-cta">
+    <span class="install-emoji" aria-hidden="true">📲</span>
+    <span class="install-text"><b>직관 노트를 앱으로 설치하세요</b><span class="muted small">${sub}</span></span>
+    ${btn}
+    <button class="x-btn" data-action="install-hide" aria-label="닫기" title="다시 보지 않기">✕</button>
+  </section>`;
+}
+function installCardBody() {
+  if (isStandalone()) return '<p class="small muted">✅ 지금 앱으로 실행 중이에요. 이미 설치되어 있어요.</p>';
+  if (installPrompt) return '<p class="small muted">이 기기에 직관 노트를 앱으로 설치할 수 있어요.</p><button class="btn" data-action="install">앱 설치하기</button>';
+  if (needsChrome()) return '<p class="small muted">앱 설치는 <b>Chrome</b>에서 할 수 있어요.</p><button class="btn" data-action="open-ext">Chrome으로 열기</button>';
+  if (needsSafari()) return '<p class="small muted">아이폰은 <b>Safari</b>에서 설치할 수 있어요.</p><button class="btn" data-action="open-ext">Safari로 열기</button>';
+  if (isIOS()) return '<p class="small">Safari 아래쪽 공유 버튼 <b>⬆︎</b> → <b>홈 화면에 추가</b> → <b>추가</b></p>';
+  return `<p class="small muted">설치 버튼이 안 보이면:<br>
+    · 이미 설치되어 있을 수 있어요. 홈 화면이나 앱 목록에서 <b>히어로즈 직관</b>을 찾아 보세요.<br>
+    · 안드로이드 크롬: 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b> → <b>설치</b><br>
+    · 윈도우 크롬·엣지: 주소창 오른쪽의 <b>설치</b> 아이콘</p>`;
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; render(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; toast('설치 완료! 홈 화면에서 열어 보세요'); render(); });
 
 const store = new Store(() => { recompute(); render(); });
 
@@ -123,7 +194,7 @@ function renderSchedule() {
   const myRec = record(S.games.filter(g => g.attend.includes(S.me)));
   const tbd = S.games.filter(g => !g.date);
 
-  let html = `
+  let html = installBanner() + `
   <div class="summary">
     <div class="card">
       <div class="muted small">다음 경기</div>
@@ -411,6 +482,7 @@ function renderSettings() {
     <div class="card"><h2>나는…</h2>
       <div class="who">${MEMBERS.map(m => `<button data-me="${esc(m)}" class="${S.me === m ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
     </div>
+    <div class="card"><h2>앱 설치</h2>${installCardBody()}</div>
     <div class="card"><h2>동기화</h2>
       <p class="small">${esc(syncText())}</p>
       ${FIREBASE_CONFIG ? (store.status !== 'login' ? '<button class="btn line" id="logout">로그아웃</button>' : '')
@@ -433,6 +505,9 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#sheet')) return sheetClick(e);
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.action === 'install') { installPrompt?.prompt(); installPrompt?.userChoice.finally(() => { installPrompt = null; render(); }); return; }
+  if (b.dataset.action === 'open-ext') return openExternally();
+  if (b.dataset.action === 'install-hide') { prefs.installHidden = true; savePrefs(); toast('설정 → 앱 설치에서 언제든 설치할 수 있어요'); return render(); }
   if (b.dataset.tab) { S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
   if (b.id === 'meBtn') { S.me = null; return render(); }
   if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${S.me}님!`); return render(); }
