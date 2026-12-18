@@ -18,7 +18,7 @@ function deepMerge(target, patch) {
 export class Store {
   constructor(onChange) {
     this.onChange = onChange;
-    this.data = { g: {}, extra: {} };
+    this.data = { g: {}, extra: {}, fav: {} };
     this.mode = FIREBASE_CONFIG ? 'firebase' : 'local';
     this.status = this.mode === 'local' ? 'local' : 'connecting';
   }
@@ -26,7 +26,7 @@ export class Store {
   async init() {
     if (this.mode === 'local') {
       try { this.data = JSON.parse(localStorage.getItem(LS_KEY)) || this.data; } catch {}
-      this.data.g ||= {}; this.data.extra ||= {};
+      this.data.g ||= {}; this.data.extra ||= {}; this.data.fav ||= {};
       this.onChange();
       return;
     }
@@ -44,7 +44,7 @@ export class Store {
       this.status = 'connecting'; this.onChange();
       this.unsub = fs.onSnapshot(this.ref, { includeMetadataChanges: true }, snap => {
         const d = snap.data() || {};
-        this.data = { g: d.g || {}, extra: d.extra || {} };
+        this.data = { g: d.g || {}, extra: d.extra || {}, fav: d.fav || {} };
         this.status = snap.metadata.fromCache ? 'offline' : 'synced';
         this.onChange();
       }, err => { this.status = 'error:' + err.code; this.onChange(); });

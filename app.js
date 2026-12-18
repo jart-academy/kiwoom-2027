@@ -692,6 +692,21 @@ function recentHtml(p, isHit) {
   return `<div class="sec"><div class="row between"><span class="lbl" style="margin:0">최근 10경기</span><span class="small muted">${head}</span></div>
     <div class="rgs">${R.map(row).join('')}</div></div>`;
 }
+// 응원 선수: store.data.fav[가족][선수id] = true (가족 공유)
+const favBy = id => MEMBERS.filter(m => store.data.fav?.[m]?.[id]);
+const findPlayer = id => { const P = S.players; const h = P?.hitters.find(q => q.id === id); return h ? [h, true] : [P?.pitchers.find(q => q.id === id), false]; };
+function favStrip() {
+  const ids = [...new Set(MEMBERS.flatMap(m => Object.keys(store.data.fav?.[m] || {})))];
+  const items = ids.map(findPlayer).filter(([p]) => p);
+  if (!items.length) return `<div class="fav-empty small muted">☆ 선수를 눌러 <b>응원 선수</b>로 고르면 여기 모아서 보여줘요</div>`;
+  return `<div class="favs">${items.map(([p, isHit]) => `
+    <button class="fav" data-pid="${esc(p.id)}">
+      ${faceOf(p, 'pface', S.players.season)}
+      <b>${esc(p.name)}</b>
+      <span class="num">${isHit ? `${esc(p.AVG)} · ${p.HR}HR` : `${esc(p.ERA)} · ${p.W}W`}</span>
+      <span class="dots">${dotsOf(favBy(p.id))}</span>
+    </button>`).join('')}</div>`;
+}
 function openPlayer(id) { S.openPlayer = id; renderPlayerSheet(); }
 function closePlayer() { S.openPlayer = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
 function renderPlayerSheet() {
@@ -711,6 +726,10 @@ function renderPlayerSheet() {
         <div class="small muted">${isHit ? `${p.G}경기 · ${p.PA}타석` : `${p.G}경기 · ${ipTxt(p.IP)}이닝`}</div>
       </div>
     </div>
+    <div class="fav-row">
+      <button class="fav-btn ${favBy(p.id).includes(S.me) ? 'on' : ''}" id="favBtn">${favBy(p.id).includes(S.me) ? `★ ${esc(S.me)}의 응원 선수` : `☆ ${esc(S.me)} 응원 선수로`}</button>
+      ${favBy(p.id).filter(m => m !== S.me).map(m => `<span class="fav-who">${av(m, 'av sm')}${esc(m)}도 응원해요</span>`).join('')}
+    </div>
     <div class="pkeys">${keys.map(k => `<div><small>${k}</small><b class="num">${esc(playerVal(p, k, isHit))}</b><em>${teamRank(p, k, isHit)}</em></div>`).join('')}</div>
     ${recentHtml(p, isHit)}
     ${(isHit ? HIT_DETAIL : PIT_DETAIL).map(([title, items]) => `
@@ -723,7 +742,11 @@ function renderPlayerSheet() {
   sheet.hidden = false;
 }
 function playerSheetClick(e) {
-  if (e.target.id === 'sheet' || e.target.closest('#closePlayer')) closePlayer();
+  if (e.target.id === 'sheet' || e.target.closest('#closePlayer')) return closePlayer();
+  if (e.target.closest('#favBtn')) {
+    const id = S.openPlayer, on = !favBy(id).includes(S.me);
+    return save({ fav: { [S.me]: { [id]: on ? true : null } } }, on ? `${S.me}의 응원 선수 ★` : '응원 선수 해제');
+  }
 }
 
 function renderPlayers() {
@@ -749,6 +772,8 @@ function renderPlayers() {
   const seasonNote = P.season !== SEASON ? `<p class="small muted" style="margin:0 2px 10px">※ ${P.season}시즌 기록이에요. ${SEASON}시즌이 개막하면 자동으로 바뀌어요.</p>` : '';
   $('#view').innerHTML = `
     <div class="ptabs"><button data-ptab="hit" class="${isHit ? 'on' : ''}">타자</button><button data-ptab="pit" class="${isHit ? '' : 'on'}">투수</button></div>
+    <div class="fav-head"><b>우리 가족 응원 선수</b></div>
+    ${favStrip()}
     <div class="psorts">${sorts.map(k => `<button data-psort="${k}" class="num ${k === sort ? 'on' : ''}">${k}</button>`).join('')}</div>
     ${seasonNote}
     <div class="podium">${list.slice(0, 3).map((p, i) => `
@@ -764,7 +789,7 @@ function renderPlayers() {
         <div class="ptop">
           <span class="prank num ${i < 3 ? 'lead' : ''}">${i + 1}</span>
           <span class="pface-wrap">${face(p, 'pface')}<span class="pno num">${no(p)}</span></span>
-          <b class="pn">${esc(p.name)}</b><small class="muted">${p.G}G</small>
+          <b class="pn">${esc(p.name)}</b>${favBy(p.id).length ? `<span class="dots fav-dots">${dotsOf(favBy(p.id))}</span>` : ''}<small class="muted">${p.G}G</small>
           <span class="pval"><b class="num">${esc(show(p, sort))}</b><small>${sort}</small></span>
         </div>
         <div class="pstats" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(k => `<div class="${k === sort ? 'on' : ''}"><small>${k}</small><b class="num">${esc(show(p, k))}</b></div>`).join('')}</div>

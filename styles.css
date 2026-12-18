@@ -431,3 +431,19 @@ button.medal-card:active { transform: scale(.97); }
 .job span { color: var(--muted); font-size: 12px; text-align: right; }
 .job b::before { content: '●'; margin-right: 6px; font-size: 10px; vertical-align: 1px; }
 .job.ok b::before { color: #1f8a55; } .job.warn b::before { color: #d79b1f; } .job.bad b::before { color: #c8384a; }
+/* 응원 선수 */
+.fav-head { margin: 2px 2px 6px; font-size: 13.5px; }
+.fav-empty { padding: 12px; border-radius: 14px; border: 1.5px dashed var(--chip-bd); text-align: center; margin-bottom: 12px; }
+.favs { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 6px; scrollbar-width: none; }
+.favs::-webkit-scrollbar { display: none; }
+.fav { flex: none; width: 92px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px 8px; border-radius: 16px; border: 1px solid var(--chip-bd); background: var(--cell); color: inherit; font: inherit; box-shadow: 0 4px 10px rgba(80,30,40,.08); }
+.fav .pface { width: 50px; height: 50px; margin-bottom: 3px; }
+.fav b { font-size: 13.5px; white-space: nowrap; }
+.fav .num { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.fav .dots { margin-top: 3px; padding: 0; }
+.fav-dots { margin: 0 0 0 -2px; padding: 0; }
+.fav-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.fav-btn { border: 1.5px solid var(--gold); background: none; color: inherit; font: inherit; font-weight: 800; font-size: 13.5px; padding: 6px 14px; border-radius: 999px; }
+.fav-btn.on { color: var(--gold-ink); background: linear-gradient(160deg, #fff0b8, #e0b45b 60%, #c79436); border-color: transparent; box-shadow: 0 4px 10px rgba(160,110,30,.3); }
+.fav-who { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.av.sm { width: 20px; height: 20px; font-size: 10.5px; }
