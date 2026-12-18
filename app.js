@@ -246,7 +246,7 @@ function renderSchedule() {
   </div>`;
 
   if (S.month === 0) {
-    html += `<div class="card"><h2>미편성 경기 <span class="muted small">(날짜 추후 확정)</span></h2>
+    html += `<div class="card swipe ${S.slide || ''}"><h2>미편성 경기 <span class="muted small">(날짜 추후 확정)</span></h2>
       <p class="small muted" style="margin-top:-4px">KBO가 날짜를 발표하면 자동으로 일정에 들어가요. 직접 날짜를 지정할 수도 있어요.</p>
       <div class="list">${tbd.map(listItem).join('') || '<div class="empty">모든 경기의 날짜가 정해졌어요</div>'}</div></div>`;
     $('#view').innerHTML = html;
@@ -292,8 +292,8 @@ function renderSchedule() {
   }
 
   html += `
-  <div class="card">
-    <div class="mhead"><b>${m}월</b><span class="small muted">${monthGames.length}경기 · 홈 ${monthGames.filter(g => g.home).length} · 원정 ${monthGames.filter(g => !g.home).length}${mr.n ? ` · ${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}` : ''}</span></div>
+  <div class="card swipe ${S.slide || ''}">
+    <div class="mhead"><span class="mnav"><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) - 1] ?? ''}" ${m === MONTHS[0] ? 'disabled' : ''} aria-label="이전 달">‹</button><b>${m}월</b><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) + 1]}" aria-label="다음 달">›</button></span><span class="small muted">${monthGames.length}경기 · 홈 ${monthGames.filter(g => g.home).length} · 원정 ${monthGames.filter(g => !g.home).length}${mr.n ? ` · ${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}` : ''}</span></div>
     <div class="cal">${cells}</div>
     <div class="legend">
       <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
@@ -681,7 +681,34 @@ function renderSettings() {
 }
 
 /* ---------------- 이벤트 ---------------- */
+/* 달력 좌우로 넘기기 */
+const MONTH_SEQ = [...MONTHS, 0];  // 0 = 미편성
+function goMonth(m) {
+  const from = MONTH_SEQ.indexOf(S.month), to = MONTH_SEQ.indexOf(m);
+  if (to < 0 || m === S.month) return;
+  S.month = m; S.slide = to > from ? 'from-r' : 'from-l';
+  render(); S.slide = null;
+  document.querySelector('.months .on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+let swipe = null, swiped = false;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 && S.tab === 'schedule' && !S.openKey && e.target.closest('.swipe') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  const ok = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.at < 800;
+  swipe = null;
+  if (!ok) return;
+  const i = MONTH_SEQ.indexOf(S.month) + (dx < 0 ? 1 : -1);
+  if (i < 0 || i >= MONTH_SEQ.length) return;
+  swiped = true; setTimeout(() => { swiped = false; }, 400);  // 넘기면서 칸이 눌리지 않게
+  goMonth(MONTH_SEQ[i]);
+}, { passive: true });
+
 document.addEventListener('click', async e => {
+  if (swiped) { e.preventDefault(); return; }
   if (e.target.closest('#sheet')) return sheetClick(e);
   const b = e.target.closest('button');
   if (!b) return;
@@ -691,7 +718,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.tab) { S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
   if (b.id === 'meBtn') { S.me = null; return render(); }
   if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${S.me}님!`); return render(); }
-  if (b.dataset.month) { S.month = +b.dataset.month; return render(); }
+  if (b.dataset.month) return goMonth(+b.dataset.month);
   if (b.dataset.go) {
     const g = S.games.find(x => x.key === b.dataset.go); if (!g) return;
     const on = !g.attend.includes(S.me);
