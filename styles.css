@@ -658,3 +658,8 @@ button.medal-card:active { transform: scale(.97); }
 .confetti em { position: absolute; bottom: -30px; font-style: normal; font-weight: 900; color: #f3d68f; opacity: 0; white-space: nowrap; text-shadow: 0 2px 0 #561030, 0 0 10px rgba(243,214,143,.5); animation: rise linear infinite; }
 .confetti em:nth-child(2n) { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .party.cheer .party-m, .cheer-m .flag { animation: none; } }
+/* 홈 카드: 상대팀 이름 옆 로고 배지 */
+.hero-opp { display: flex; align-items: center; }
+.opp-badge { display: grid; place-items: center; flex: none; width: 46px; height: 46px; margin-left: 12px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 2px #f3d68f, 0 4px 10px rgba(0,0,0,.3); }
+.opp-badge .tlogo { width: 34px; height: 34px; }

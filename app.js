@@ -274,7 +274,9 @@ const MASCOT = { tuk: '턱돌이', dong: '동글이' };
 const POSES = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'sd1', 'sd2', 'sd3', 'sd4'];
 const mascotOn = () => prefs.mascot !== false;
 const mImg = (k, cls = '', alt = '') => mascotOn() ? `<img class="mascot ${cls}" src="icons/mascot/${k}.webp" alt="${alt}" aria-hidden="${alt ? 'false' : 'true'}" loading="lazy" decoding="async">` : '';
-const dayPose = (salt = 0) => { const d = new Date(); return POSES[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate() + salt) % POSES.length]; };
+// 홈 카드에는 카드 안에 쏙 들어가는 포즈만 (옆으로 넓은 a4·a5·a6 제외)
+const HERO_POSES = ['a1', 'a2', 'a3', 'a7', 'a8', 'sd1', 'sd2', 'sd3', 'sd4'];
+const dayPose = (salt = 0) => { const d = new Date(); return HERO_POSES[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate() + salt) % HERO_POSES.length]; };
 const mPair = () => mascotOn() ? `<div class="mpair">${mImg('tuk', '', '턱돌이')}${mImg('dong', '', '동글이')}</div>` : '';
 const mEmpty = (pose = 'sd3') => mascotOn() ? `<img class="mascot empty-m" src="icons/mascot/${pose}.webp" alt="" aria-hidden="true" loading="lazy"><br>` : '';
 const UMBRELLA = `<svg class="umb" viewBox="0 -58 100 192.8" aria-hidden="true"><g transform="translate(90 74) rotate(-20)"><g class="umb-top" transform="translate(0 -84)">
@@ -431,7 +433,7 @@ function renderSchedule() {
       <div class="hero-top">
         <div>
           <div class="eyebrow gold">NEXT GAME${next.home ? ' · 고척 홈' : ' · 원정'}</div>
-          <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}</div>
+          <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
           ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
