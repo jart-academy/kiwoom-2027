@@ -676,3 +676,8 @@ button.medal-card:active { transform: scale(.97); }
 /* 목록 줄: 구장 이름이 두 줄로 꺾이지 않게 */
 .list .gi .grow { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gi .dots.in { display: inline-flex; flex: none; margin: 0 0 0 -4px; padding: 0; }
+/* 직관 탭: 맨 위 한마디 + 승률 1위 카드 턱돌이 */
+.m-say.stat-say { margin: 0 0 12px; background: var(--card); box-shadow: var(--shadow, 0 6px 16px rgba(86,16,48,.08)); }
+.pcard.top1 { position: relative; overflow: visible; }
+.pcard .top1-m { position: absolute; right: 8px; top: -26px; height: 64px; width: auto; filter: drop-shadow(0 4px 6px rgba(86,16,48,.25)); z-index: 1; }
+.pcard.top1 .medal { margin-right: 44px; }

@@ -803,7 +803,7 @@ function renderStats() {
     const st = statsFor(list.filter(g => g.result));
     const rk = rankOf(m);
     const p = st.all.pct ?? 0;
-    return `<div class="card pcard">
+    return `<div class="card pcard${rk === 0 && st.all.n ? ' top1' : ''}">${rk === 0 && st.all.n ? mImg('a2', 'top1-m') : ''}
       <div class="pc">
         <div class="ring"><svg viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="36" class="track"></circle><circle cx="43" cy="43" r="36" class="arc ${mc(m)}s" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 43 43)"></circle></svg>${av(m, 'av big3d')}</div>
         <div>
@@ -822,7 +822,15 @@ function renderStats() {
 
   const f = S.statFilter;
   const shown = S.games.filter(g => g.attend.length && (f === 'all' || g.attend.includes(f)));
+  // 맨 위 한마디: 가족 직관 성적에 맞춰 턱돌이·동글이
+  const yet = S.games.filter(g => g.attend.length && !g.result && g.status !== 'canceled').length;
+  const [tp, tw, tt] = !famR.n
+    ? ['sd3', '턱돌이', yet ? `직관 예정 ${yet}경기! 첫 승리 같이 봐요` : '일정에서 경기를 눌러 첫 직관을 체크해요!']
+    : famR.pct >= (team.pct ?? .5) ? ['a2', '턱돌이', `가족 직관 ${famR.n}경기 ${wl(famR)}! 우리 가족이 가면 이겨요`]
+    : ['sd4', '동글이', `가족 직관 ${famR.n}경기 ${wl(famR)}. 다음 직관엔 꼭 이겨요!`];
+  const talk = mascotOn() ? `<div class="m-say stat-say">${mImg(tp)}<p><b>${tw}</b>${esc(tt)}</p></div>` : '';
   return $('#view').innerHTML = `
+    ${talk}
     <div class="people">${people}</div>
     <section class="hero fam">
       <div class="shine" aria-hidden="true"></div>
