@@ -44,7 +44,7 @@ export class Store {
       this.status = 'connecting'; this.onChange();
       this.unsub = fs.onSnapshot(this.ref, { includeMetadataChanges: true }, snap => {
         const d = snap.data() || {};
-        this.data = { g: d.g || {}, extra: d.extra || {}, fav: d.fav || {}, push: d.push || {}, pushKey: d.pushKey || null };
+        this.data = { g: d.g || {}, extra: d.extra || {}, fav: d.fav || {}, push: d.push || {}, pushKey: d.pushKey || null, members: d.members || null, invite: d.invite || null };
         this.status = snap.metadata.fromCache ? 'offline' : 'synced';
         this.onChange();
       }, err => { this.status = 'error:' + err.code; this.onChange(); });
@@ -63,6 +63,11 @@ export class Store {
     }
   }
   async logout() { await this.fb.auth.signOut(this.auth); }
+  // 초대 코드 = 가족 공용 계정 비밀번호. 바꾸면 이미 로그인한 기기는 그대로 유지된다
+  async changeCode(code) {
+    await this.fb.auth.updatePassword(this.auth.currentUser, code);
+    await this.patch({ invite: code });
+  }
 
   // patch: 중첩 객체, null 값은 삭제
   async patch(patch) {

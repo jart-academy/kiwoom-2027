@@ -333,6 +333,7 @@ async function familyDoc() {
   const removeSub = id => fetch(`${url}?updateMask.fieldPaths=push.${id}`, { method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' });
   return { data: fsVal({ mapValue: { fields: doc.fields } }), removeSub };
 }
+const memberName = (fam, id) => fam?.members?.[id]?.name || id;
 function pushMessages(games, fam, sent) {
   const today = kstDate(), yesterday = kstDate(-1), hour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
   const key = a => `${a.date}|${a.opp}${a.dh > 1 ? '|' + a.dh : ''}`;
@@ -344,7 +345,7 @@ function pushMessages(games, fam, sent) {
     if (a.date === today && a.status === 'scheduled' && hour >= 11 && hour < 18 && !sent['pre|' + key(a)]) {
       const sp = a.sp ? `선발 ${a.sp.our || '미정'} vs ${a.sp.their || '미정'}` : '';
       const go = goers(a);
-      out.push({ id: 'pre|' + key(a), kind: 'pre', go, msg: { title: `⚾ 오늘 ${a.time || ''} ${where(a)}`.replace(/\s+/g, ' '), body: [sp, go.length ? `직관: ${go.join('·')}` : ''].filter(Boolean).join(' · '), tag: 'pre-' + a.date } });
+      out.push({ id: 'pre|' + key(a), kind: 'pre', go, msg: { title: `⚾ 오늘 ${a.time || ''} ${where(a)}`.replace(/\s+/g, ' '), body: [sp, go.length ? `직관: ${go.map(m => memberName(fam, m)).join('·')}` : ''].filter(Boolean).join(' · '), tag: 'pre-' + a.date } });
     }
     // 경기 결과·우천취소: 오늘·어제 경기만 (처음 켰을 때 지난 경기가 쏟아지지 않게)
     if ((a.date === today || a.date === yesterday) && (a.status === 'final' || a.status === 'canceled') && !sent['res|' + key(a)]) {
@@ -354,7 +355,7 @@ function pushMessages(games, fam, sent) {
       else {
         const r = a.our > a.their ? 'W' : a.our < a.their ? 'L' : 'D';
         title = { W: '🎉 키움 승리!', L: '키움 패배', D: '무승부' }[r] + ` ${a.our}:${a.their} ${a.opp}`;
-        body = go.length ? `${go.join('·')} 직관 ${{ W: '승리 축하해요!', L: '다음엔 꼭 이겨요', D: '무승부였어요' }[r]}` : '눌러서 경기 기록 보기';
+        body = go.length ? `${go.map(m => memberName(fam, m)).join('·')} 직관 ${{ W: '승리 축하해요!', L: '다음엔 꼭 이겨요', D: '무승부였어요' }[r]}` : '눌러서 경기 기록 보기';
       }
       out.push({ id: 'res|' + key(a), kind: 'result', go, msg: { title, body, tag: 'res-' + a.date } });
     }
@@ -378,7 +379,7 @@ async function sendPush() {
     for (const [id, s] of subs) {
       if (s[m.kind] === false) continue;
       const msg = { ...m.msg, url: './' };
-      if (m.go.includes(s.member) && m.kind === 'pre') msg.body = `${s.member}님 직관 가는 날! ` + msg.body;
+      if (m.go.includes(s.member) && m.kind === 'pre') msg.body = `${memberName(fam, s.member)}님 직관 가는 날! ` + msg.body;
       if (process.env.PUSH_DRY) { console.log('DRY', s.member, JSON.stringify(msg)); n++; continue; }
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 6 * 3600 }); n++; }
       catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await removeSub(id); else console.error('push 실패', s.member, e.statusCode || e.message); }

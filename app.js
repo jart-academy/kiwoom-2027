@@ -109,10 +109,18 @@ function installCardBody() {
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; render(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; toast('설치 완료! 홈 화면에서 열어 보세요'); render(); });
 
-const store = new Store(() => { recompute(); render(); });
+const store = new Store(() => {
+  if (store.pendingInvite && store.status === 'synced') {
+    if (store.data.invite !== store.pendingInvite) store.patch({ invite: store.pendingInvite }).catch(() => {});
+    store.pendingInvite = null;
+  }
+  recompute(); render();
+});
 
 function recompute() {
   S.games = buildGames(S.auto, store.data);
+  const ord = memberIds();
+  for (const g of S.games) g.attend.sort((a, b) => ord.indexOf(a) - ord.indexOf(b));
 }
 
 async function loadJSON(path) {
@@ -135,12 +143,13 @@ function toast(msg) {
 /* ---------------- 공통 렌더 ---------------- */
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
-  $('#meBtn').innerHTML = S.me ? `${esc(S.me)} ▾` : '누구세요? ▾';
+  $('#meBtn').innerHTML = S.me ? `${esc(nameOf(S.me))} ▾` : '누구세요? ▾';
   $('#syncBar').textContent = syncText();
   const stale = staleText();
   $('#syncBar').classList.toggle('warn', !!stale);
   if (stale) $('#syncBar').textContent = '⚠️ ' + stale;
-  if (!S.me) return renderWho();
+  if (S.joining) return renderJoin();
+  if (!S.me || !memberIds().includes(S.me)) return renderWho();
   if (store.status === 'login') return renderLogin();
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
@@ -149,7 +158,7 @@ function render() {
 
 // 자동 업데이트가 멈췄는지: 하루 세 번 도니까 30시간 넘게 성공이 없으면 알린다
 const STALE_H = 30;
-const JOB_NAME = { results: '경기 결과', standings: '순위', players: '선수 기록' };
+const JOB_NAME = { results: '경기 결과', standings: '순위', players: '선수 기록', box: '박스스코어', push: '알림 보내기' };
 const hoursSince = t => t ? (Date.now() - new Date(t)) / 36e5 : Infinity;
 const shortTime = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 function staleText() {
@@ -172,17 +181,91 @@ function syncText() {
   return '⚠️ 동기화 오류 (' + st.replace('error:', '') + ')';
 }
 
-const mc = m => 'm' + (MEMBER_COLOR[m] ?? MEMBERS.indexOf(m));
-const av = (m, cls = 'av') => `<span class="${cls} ${mc(m)}">${esc(m[0])}</span>`;
+// 가족 명단: 가족 공유 데이터의 members (없으면 config.js 의 처음 3명)
+// 기록은 사람 id 로 저장 — 처음 3명은 이름이 곧 id 라 예전 기록이 그대로 이어진다
+const PALETTE = 8;
+function members() {
+  const m = store.data.members;
+  if (m && Object.keys(m).length) return Object.entries(m).map(([id, x]) => ({ id, ...x })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.at).localeCompare(String(b.at)));
+  return MEMBERS.map((n, i) => ({ id: n, name: n, color: MEMBER_COLOR[n] ?? i, order: i }));
+}
+const memberIds = () => members().map(x => x.id);
+const nameOf = id => members().find(x => x.id === id)?.name ?? id ?? '';
+const mc = m => 'm' + (members().find(x => x.id === m)?.color ?? 0);
+const av = (m, cls = 'av') => `<span class="${cls} ${mc(m)}">${esc([...nameOf(m)][0] || '?')}</span>`;
 const dotsOf = list => list.map(a => `<i class="dot ${mc(a)}"></i>`).join('');
 
 /* ---------------- 처음: 사용자 선택 ---------------- */
+const whoGrid = () => `<div class="who">${members().map(x => `<button data-me="${esc(x.id)}" class="${S.me === x.id ? 'on' : ''}">${av(x.id)}${esc(x.name)}</button>`).join('')}<button class="new" data-join="new"><span class="av">+</span>새로 참여</button></div>`;
+// 새로 참여하기 / 이름·색 수정 (S.joining = 'new' 또는 사람 id)
+function renderJoin() {
+  const id = S.joining, me = id !== 'new' ? members().find(x => x.id === id) : null;
+  const used = members().filter(x => x.id !== id).map(x => x.color);
+  S.joinColor ??= me ? me.color : [...Array(PALETTE).keys()].find(i => !used.includes(i)) ?? 0;
+  const name = S.joinName ?? me?.name ?? '';
+  $('#view').innerHTML = `<div class="card"><h2>${me ? '이름·색 바꾸기' : '새로 참여하기'}</h2>
+    <div class="join-prev"><span class="av m${S.joinColor}">${esc([...name][0] || '?')}</span><b>${esc(name) || '&nbsp;'}</b></div>
+    <span class="lbl2">이름 (앱에 보일 이름)</span>
+    <input class="field" id="joinName" maxlength="8" placeholder="예: 수아" value="${esc(name)}">
+    <span class="lbl2">내 색</span>
+    <div class="pal">${[...Array(PALETTE).keys()].map(i => `<button class="m${i} ${i === S.joinColor ? 'on' : ''} ${used.includes(i) ? 'used' : ''}" data-color="${i}" aria-label="색 ${i + 1}"></button>`).join('')}</div>
+    <p class="small muted">흐린 색은 다른 가족이 쓰고 있어요. 달력 점·직관 기록에 이 색이 쓰여요.</p>
+    <p class="small" id="joinErr" style="color:var(--lose)"></p>
+    <div class="btnrow"><button class="btn line" id="joinCancel">취소</button><button class="btn" id="joinOk">${me ? '저장' : '참여하기'}</button></div></div>`;
+  const inp = $('#joinName');
+  inp.oninput = () => { S.joinName = inp.value; $('.join-prev b').textContent = inp.value || ' '; $('.join-prev .av').textContent = [...inp.value.trim()][0] || '?'; };
+  if (!me) inp.focus();
+}
+async function joinSave() {
+  const id = S.joining, name = ($('#joinName').value || '').trim();
+  if (!name) return $('#joinErr').textContent = '이름을 적어 주세요';
+  if (members().some(x => x.id !== id && x.name === name)) return $('#joinErr').textContent = '같은 이름의 가족이 이미 있어요';
+  // 처음 바꿀 때 기본 3명도 함께 저장해 둔다
+  const all = Object.fromEntries(members().map(x => [x.id, { name: x.name, color: x.color, order: x.order ?? 0 }]));
+  const newId = id === 'new' ? 'u' + Date.now().toString(36) : id;
+  all[newId] = { ...(all[newId] || { order: Math.max(-1, ...Object.values(all).map(x => x.order ?? 0)) + 1 }), name, color: S.joinColor };
+  await save({ members: all }, id === 'new' ? `${name}님, 환영해요!` : '저장했어요');
+  if (id === 'new') { S.me = newId; localStorage.setItem('me', newId); }
+  S.joining = null; S.joinName = null; S.joinColor = null; render();
+}
+function familyCards() {
+  const list = members(), code = store.data.invite;
+  const count = id => S.games.filter(g => g.attend.includes(id) && g.status !== 'canceled').length;
+  const invite = store.mode === 'local' ? '' : `<div class="card"><h2>가족 초대</h2>
+    <p class="small" style="margin:0">아래 코드를 알려주면 가족이 들어와서 자기 이름을 정할 수 있어요.</p>
+    ${code ? `<div class="code"><b>${esc(code)}</b></div>
+    <div class="btnrow"><button class="btn" id="invShare">💬 초대 보내기</button><button class="btn line" id="invCopy">코드 복사</button></div>
+    <p class="small muted" style="margin-bottom:0">"초대 보내기"를 누르면 카톡·문자로 앱 주소와 코드를 함께 보낼 수 있어요.</p>`
+    : `<p class="small muted">이 기기에서 한 번 더 로그인하거나 아래에서 코드를 새로 정하면 여기에 코드가 보여요.</p>`}</div>`;
+  const fam = `<div class="card"><div class="row between"><h2 style="margin:0">우리 가족</h2><span class="small muted">${list.length}명</span></div>
+    ${list.map(x => `<div class="mrow">${av(x.id)}<b>${esc(x.name)}${x.id === S.me ? ' <span class="small muted">(나)</span>' : ''}</b><span class="small muted">직관 ${count(x.id)}경기</span><button class="btn ghost mini" data-join="${esc(x.id)}">수정</button></div>`).join('')}
+    <p class="small muted" style="margin-bottom:0">이름이나 색을 바꿔도 직관 기록은 그대로 따라가요.</p></div>`;
+  const change = store.mode === 'local' ? '' : `<div class="card"><h2>초대 코드 바꾸기</h2>
+    <p class="small" style="margin:0">코드를 바꾸면 새 코드를 아는 사람만 들어올 수 있어요. 이미 들어와 있는 기기는 그대로예요.<br>
+    <span class="muted">알림을 쓰고 있다면 GitHub의 FAMILY_PASSWORD 도 새 코드로 바꿔 주세요.</span></p>
+    <div style="height:10px"></div><button class="btn line" id="codeChange">코드 바꾸기</button></div>`;
+  return invite + fam + change;
+}
+async function shareInvite() {
+  const url = location.origin + location.pathname, code = store.data.invite;
+  const text = `⚾ 키움 히어로즈 직관 노트에 초대해요!\n앱 주소: ${url}\n초대 코드: ${code}`;
+  if (navigator.share) { try { await navigator.share({ title: '키움 직관 노트 초대', text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  await navigator.clipboard?.writeText(text); toast('초대 문구를 복사했어요. 카톡에 붙여넣기 하세요');
+}
+async function changeCode() {
+  const code = prompt('새 초대 코드 (6자 이상)');
+  if (code == null) return;
+  if (code.trim().length < 6) return toast('코드는 6자 이상이어야 해요');
+  try { await store.changeCode(code.trim()); toast('초대 코드를 바꿨어요'); }
+  catch (e) { toast(e.code === 'auth/requires-recent-login' ? '보안을 위해 로그아웃 후 다시 들어와서 바꿔 주세요' : '바꾸기 실패: ' + (e.code || e.message)); }
+}
+
 function renderWho() {
   $('#view').innerHTML = `
     <div class="card">
       <h2>누가 사용하나요?</h2>
-      <p class="muted small" style="margin-top:-4px">이 기기를 쓰는 사람을 골라주세요. 나중에 오른쪽 위에서 바꿀 수 있어요.</p>
-      <div class="who">${MEMBERS.map(m => `<button data-me="${esc(m)}" class="${S.me === m ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
+      <p class="muted small" style="margin-top:-4px">이 기기를 쓰는 사람을 골라주세요. 처음이면 <b>새로 참여</b>를 눌러요.</p>
+      ${whoGrid()}
     </div>`;
 }
 
@@ -190,21 +273,26 @@ function renderLogin() {
   $('#view').innerHTML = `
     <div class="card">
       <img class="login-logo" src="icons/emblem.png" alt="키움 히어로즈 엠블럼">
-      <h2>가족 로그인</h2>
-      <p class="muted small">가족 공용 비밀번호를 입력하면 셋이 같은 기록을 함께 봅니다. 한 번만 입력하면 돼요.<br>
-      <b>처음 로그인하는 사람</b>이 입력한 비밀번호가 가족 비밀번호가 돼요 (6자 이상).</p>
+      <h2>가족 방 들어가기</h2>
+      <p class="muted small">가족에게 받은 <b>초대 코드</b>를 입력하세요. 한 번만 입력하면 돼요.</p>
       <form id="loginForm">
-        <input class="field" type="password" id="pw" placeholder="가족 비밀번호" autocomplete="current-password" required>
+        <input class="field code-field" type="text" id="pw" placeholder="초대 코드" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
         <div style="height:10px"></div>
-        <button class="btn">로그인</button>
+        <button class="btn">들어가기</button>
+        <p class="small muted" style="margin-bottom:0">처음 만드는 가족이라면 원하는 코드를 정해서 입력하세요 (6자 이상). 그 코드로 다른 가족을 초대해요.</p>
         <p id="loginErr" class="small" style="color:var(--lose)"></p>
       </form>
     </div>`;
   $('#loginForm').onsubmit = async e => {
     e.preventDefault();
-    try { if (await store.login($('#pw').value) === 'created') toast('가족 비밀번호를 만들었어요. 다른 가족에게 알려주세요!'); }
+    const code = $('#pw').value.trim();
+    try {
+      const r = await store.login(code);
+      store.pendingInvite = code;  // 접속되면 가족 데이터에 초대 코드를 적어 둔다 (설정에서 보여 주기)
+      if (r === 'created') toast('가족 방을 만들었어요. 설정에서 가족을 초대하세요!');
+    }
     catch (err) {
-      const msg = { 'auth/invalid-credential': '비밀번호가 맞지 않아요', 'auth/weak-password': '비밀번호는 6자 이상이어야 해요',
+      const msg = { 'auth/invalid-credential': '초대 코드가 맞지 않아요', 'auth/weak-password': '코드는 6자 이상이어야 해요',
         'auth/operation-not-allowed': 'Firebase에서 이메일/비밀번호 로그인이 아직 꺼져 있어요', 'auth/network-request-failed': '인터넷 연결을 확인해 주세요' }[err.code];
       $('#loginErr').textContent = msg || '로그인 실패 (' + err.code + ')';
     }
@@ -255,7 +343,7 @@ function renderSchedule() {
   let html = installBanner() + hero + `
   <div class="kpis">
     <div class="kpi"><span>팀 성적</span><b class="num foil-text">${rec.W}-${rec.L}${rec.D ? '-' + rec.D : ''}</b><small>승률 ${pctTxt(rec)}</small></div>
-    <div class="kpi"><span>${esc(S.me)} 직관 승률</span><b class="num foil-text">${pctTxt(myRec)}</b><small>${myRec.W}승 ${myRec.L}패</small></div>
+    <div class="kpi"><span>${esc(nameOf(S.me))} 직관 승률</span><b class="num foil-text">${pctTxt(myRec)}</b><small>${myRec.W}승 ${myRec.L}패</small></div>
     <div class="kpi"><span>가족 직관</span><b class="num foil-text">${famGames}</b><small>경기</small></div>
   </div>
   <div class="months" style="margin-top:12px">
@@ -316,7 +404,7 @@ function renderSchedule() {
     <div class="legend">
       <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
       <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
-      ${MEMBERS.map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(x)}</span>`).join('')}
+      ${memberIds().map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(nameOf(x))}</span>`).join('')}
       <span>☔ 우천취소</span>
     </div>
   </div>
@@ -432,13 +520,13 @@ function renderSheet() {
       <div class="shine" aria-hidden="true"></div>
       <span class="spark" style="top:12px;right:90px;font-size:12px" aria-hidden="true">✦</span>
       <span class="spark" style="bottom:12px;right:126px;font-size:8px;animation-delay:.7s" aria-hidden="true">✦</span>
-      <div><div class="eyebrow gold">MY TICKET</div><b>${esc(S.me)} 직관 확정 ✓</b><small>${dd === 0 ? '오늘' : dd === 1 ? '내일' : fmtDate(g.date, false) + '에'} ${esc(g.venue)}에서 만나요!</small></div>
+      <div><div class="eyebrow gold">MY TICKET</div><b>${esc(nameOf(S.me))} 직관 확정 ✓</b><small>${dd === 0 ? '오늘' : dd === 1 ? '내일' : fmtDate(g.date, false) + '에'} ${esc(g.venue)}에서 만나요!</small></div>
       <button class="btn glass sm" data-go="${esc(g.key)}">취소</button>
     </div>` : `
     <button class="go-btn" data-go="${esc(g.key)}">
       <span class="shine" aria-hidden="true"></span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg>
-      <span><b>직관 갈래요</b><small>누르면 ${esc(S.me)} 직관으로 바로 체크돼요</small></span>
+      <span><b>직관 갈래요</b><small>누르면 ${esc(nameOf(S.me))} 직관으로 바로 체크돼요</small></span>
     </button>`) : '';
 
   const board = !upcoming && g.date ? `
@@ -457,8 +545,8 @@ function renderSheet() {
   const nAtt = g.attend.length;
   const fam = `
     <div class="sec"><div class="row between"><span class="lbl" style="margin:0">${famLbl}</span><span class="small muted">${nAtt ? `${nAtt}명 ${upcoming ? '직관 예정' : '직관'}` : upcoming ? '아직 아무도 없어요' : ''}</span></div>
-      <div class="seg att" style="margin-top:8px">${MEMBERS.map(m => { const on = g.attend.includes(m);
-        return `<button data-att="${esc(m)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${av(m)}${esc(m)}<small class="st">${on ? (upcoming ? '갈래요 ✓' : '직관 ✓') : (upcoming ? '미정' : '안 감')}</small></button>`; }).join('')}</div>
+      <div class="seg att" style="margin-top:8px">${memberIds().map(m => { const on = g.attend.includes(m);
+        return `<button data-att="${esc(m)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${av(m)}${esc(nameOf(m))}<small class="st">${on ? (upcoming ? '갈래요 ✓' : '직관 ✓') : (upcoming ? '미정' : '안 감')}</small></button>`; }).join('')}</div>
     </div>`;
 
   const editor = showEditor ? `
@@ -528,7 +616,7 @@ function sheetClick(e) {
   if (b.id === 'closeSheet') return saveMemoAndClose(g);
   if (b.dataset.go) {
     const on = !g.attend.includes(S.me);
-    return save({ g: { [k]: { attend: { [S.me]: on ? true : null } } } }, on ? `${S.me} 직관 확정 ✓` : `${S.me} 직관 취소`);
+    return save({ g: { [k]: { attend: { [S.me]: on ? true : null } } } }, on ? `${nameOf(S.me)} 직관 확정 ✓` : `${nameOf(S.me)} 직관 취소`);
   }
   if (b.id === 'editRes') { S.editRes = true; return renderSheet(); }
   if (b.dataset.boxtab) { S.boxTab = b.dataset.boxtab; $('#boxSlot').innerHTML = boxHtml(g); return; }
@@ -578,13 +666,13 @@ function renderStats() {
   const bar = r => r.n ? `<div class="bar"><i style="width:${r.W / r.n * 100}%;background:var(--win)"></i><i style="width:${r.D / r.n * 100}%;background:var(--draw)"></i><i style="width:${r.L / r.n * 100}%;background:var(--lose)"></i></div>` : '<div class="bar"></div>';
   const wl = r => `${r.W}승 ${r.L}패${r.D ? ` ${r.D}무` : ''}`;
 
-  const ranked = MEMBERS.map(m => ({ m, r: record(S.games.filter(g => g.attend.includes(m) && g.result)) }))
+  const ranked = memberIds().map(m => ({ m, r: record(S.games.filter(g => g.attend.includes(m) && g.result)) }))
     .sort((a, b) => (b.r.pct ?? -1) - (a.r.pct ?? -1) || b.r.n - a.r.n);
   const rankOf = m => { const me = ranked.find(x => x.m === m).r; if (me.pct == null) return null; return ranked.filter(x => x.r.pct != null && (x.r.pct > me.pct || (x.r.pct === me.pct && x.r.n > me.n))).length; };
   const MEDAL = ['gold', 'silver', 'bronze'];
   // 승률·경기 수가 같으면 같은 순위
   const C = 2 * Math.PI * 36;
-  const people = MEMBERS.map(m => {
+  const people = memberIds().map(m => {
     const list = S.games.filter(g => g.attend.includes(m));
     const st = statsFor(list.filter(g => g.result));
     const rk = rankOf(m);
@@ -593,7 +681,7 @@ function renderStats() {
       <div class="pc">
         <div class="ring"><svg viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="36" class="track"></circle><circle cx="43" cy="43" r="36" class="arc ${mc(m)}s" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 43 43)"></circle></svg>${av(m, 'av big3d')}</div>
         <div>
-          <div class="row between"><b style="font-size:17px">${esc(m)}</b>${rk != null ? `<span class="medal ${MEDAL[rk]}">${rk === 0 ? '승률 1위' : rk + 1 + '위'}</span>` : ''}</div>
+          <div class="row between"><b style="font-size:17px">${esc(nameOf(m))}</b>${rk != null ? `<span class="medal ${MEDAL[rk]}">${rk === 0 ? '승률 1위' : rk + 1 + '위'}</span>` : ''}</div>
           <div class="row" style="gap:8px;align-items:baseline"><span class="num foil-text pctbig">${pct(st.all)}</span><span class="small muted">직관 ${list.filter(g => g.status !== 'canceled').length}경기</span></div>
           <div class="chips"><span class="c-w">${st.all.W}승</span><span class="c-l">${st.all.L}패</span><span class="c-d">${st.all.D}무</span></div>
         </div>
@@ -603,7 +691,7 @@ function renderStats() {
   }).join('');
 
   const fam = S.games.filter(g => g.attend.length && g.result);
-  const together = S.games.filter(g => g.attend.length === MEMBERS.length && g.result);
+  const together = S.games.filter(g => g.attend.length === memberIds().length && g.result);
   const team = record(done), famR = record(fam), togR = record(together);
 
   const f = S.statFilter;
@@ -613,7 +701,7 @@ function renderStats() {
     <section class="hero fam">
       <div class="shine" aria-hidden="true"></div>
       <div class="row between">
-        <div><div class="eyebrow gold">FAMILY TOGETHER</div><div style="font-size:16px;font-weight:900;margin-top:4px">셋이 함께 간 날</div>
+        <div><div class="eyebrow gold">FAMILY TOGETHER</div><div style="font-size:16px;font-weight:900;margin-top:4px">모두 함께 간 날</div>
           <div class="hero-sub">${togR.n}경기 · ${wl(togR)}</div>
           ${togR.pct != null && team.pct != null ? `<div class="small gold" style="margin-top:6px;font-weight:700">팀 전체 ${pct(team)}보다 ${togR.pct >= team.pct ? '+' : ''}${(togR.pct - team.pct).toFixed(3).replace('0.', '.')}</div>` : ''}</div>
         <div style="text-align:right"><div class="num glow">${pct(togR)}</div>${togR.pct != null && togR.pct >= .5 ? '<div class="small gold" style="font-weight:700">가족 승리 요정 ✦</div>' : ''}</div>
@@ -624,13 +712,13 @@ function renderStats() {
       <table>
         <tr><th></th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th></tr>
         <tr><td class="t">가족 누구라도 직관</td><td>${famR.n}</td><td>${famR.W}</td><td>${famR.L}</td><td>${famR.D}</td><td><b>${pct(famR)}</b></td></tr>
-        <tr><td class="t">셋이 함께 직관</td><td>${togR.n}</td><td>${togR.W}</td><td>${togR.L}</td><td>${togR.D}</td><td><b>${pct(togR)}</b></td></tr>
+        <tr><td class="t">모두 함께 직관</td><td>${togR.n}</td><td>${togR.W}</td><td>${togR.L}</td><td>${togR.D}</td><td><b>${pct(togR)}</b></td></tr>
         <tr><td class="t">팀 전체 (비교)</td><td>${team.n}</td><td>${team.W}</td><td>${team.L}</td><td>${team.D}</td><td>${pct(team)}</td></tr>
       </table>
     </div>
     <div class="card">
       <h2>직관 경기</h2>
-      <div class="filters">${['all', ...MEMBERS].map(x => `<button data-sf="${esc(x)}" class="${f === x ? 'on' : ''}">${x === 'all' ? '전체' : esc(x)}</button>`).join('')}</div>
+      <div class="filters">${['all', ...memberIds()].map(x => `<button data-sf="${esc(x)}" class="${f === x ? 'on' : ''}">${x === 'all' ? '전체' : esc(nameOf(x))}</button>`).join('')}</div>
       <div class="list">${shown.map(listItem).join('') || '<div class="empty">아직 직관 기록이 없어요.<br>일정에서 경기를 눌러 직관 체크!</div>'}</div>
     </div>`;
 }
@@ -751,10 +839,10 @@ function recentHtml(p, isHit) {
     <div class="rgs">${R.map(row).join('')}</div></div>`;
 }
 // 응원 선수: store.data.fav[가족][선수id] = true (가족 공유)
-const favBy = id => MEMBERS.filter(m => store.data.fav?.[m]?.[id]);
+const favBy = id => memberIds().filter(m => store.data.fav?.[m]?.[id]);
 const findPlayer = id => { const P = S.players; const h = P?.hitters.find(q => q.id === id); return h ? [h, true] : [P?.pitchers.find(q => q.id === id), false]; };
 function favStrip() {
-  const ids = [...new Set(MEMBERS.flatMap(m => Object.keys(store.data.fav?.[m] || {})))];
+  const ids = [...new Set(memberIds().flatMap(m => Object.keys(store.data.fav?.[m] || {})))];
   const items = ids.map(findPlayer).filter(([p]) => p);
   if (!items.length) return `<div class="fav-empty small muted">☆ 선수를 눌러 <b>응원 선수</b>로 고르면 여기 모아서 보여줘요</div>`;
   return `<div class="favs">${items.map(([p, isHit]) => `
@@ -785,8 +873,8 @@ function renderPlayerSheet() {
       </div>
     </div>
     <div class="fav-row">
-      <button class="fav-btn ${favBy(p.id).includes(S.me) ? 'on' : ''}" id="favBtn">${favBy(p.id).includes(S.me) ? `★ ${esc(S.me)}의 응원 선수` : `☆ ${esc(S.me)} 응원 선수로`}</button>
-      ${favBy(p.id).filter(m => m !== S.me).map(m => `<span class="fav-who">${av(m, 'av sm')}${esc(m)}도 응원해요</span>`).join('')}
+      <button class="fav-btn ${favBy(p.id).includes(S.me) ? 'on' : ''}" id="favBtn">${favBy(p.id).includes(S.me) ? `★ ${esc(nameOf(S.me))}의 응원 선수` : `☆ ${esc(nameOf(S.me))} 응원 선수로`}</button>
+      ${favBy(p.id).filter(m => m !== S.me).map(m => `<span class="fav-who">${av(m, 'av sm')}${esc(nameOf(m))}도 응원해요</span>`).join('')}
     </div>
     <div class="pkeys">${keys.map(k => `<div><small>${k}</small><b class="num">${esc(playerVal(p, k, isHit))}</b><em>${teamRank(p, k, isHit)}</em></div>`).join('')}</div>
     ${recentHtml(p, isHit)}
@@ -803,7 +891,7 @@ function playerSheetClick(e) {
   if (e.target.id === 'sheet' || e.target.closest('#closePlayer')) return closePlayer();
   if (e.target.closest('#favBtn')) {
     const id = S.openPlayer, on = !favBy(id).includes(S.me);
-    return save({ fav: { [S.me]: { [id]: on ? true : null } } }, on ? `${S.me}의 응원 선수 ★` : '응원 선수 해제');
+    return save({ fav: { [S.me]: { [id]: on ? true : null } } }, on ? `${nameOf(S.me)}의 응원 선수 ★` : '응원 선수 해제');
   }
 }
 
@@ -907,8 +995,9 @@ function pushCardBody() {
 function renderSettings() {
   $('#view').innerHTML = `
     <div class="card"><h2>나는…</h2>
-      <div class="who">${MEMBERS.map(m => `<button data-me="${esc(m)}" class="${S.me === m ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
+      ${whoGrid()}
     </div>
+    ${familyCards()}
     <div class="card"><h2>디자인</h2>
       <div class="seg">
         <button data-theme-set="light" class="${prefs.theme !== 'dark' ? 'on' : ''}">☀︎ 라이트 (아이보리 골드)</button>
@@ -920,7 +1009,7 @@ function renderSettings() {
     <div class="card"><h2>동기화</h2>
       <p class="small">${esc(syncText())}</p>
       ${FIREBASE_CONFIG ? (store.status !== 'login' ? '<button class="btn line" id="logout">로그아웃</button>' : '')
-        : '<p class="small muted">아직 가족 공유(Firebase)가 연결되지 않아 이 기기에만 저장돼요. README의 "Firebase 연결" 안내를 따라 설정하면 셋이 같은 기록을 봅니다.</p>'}
+        : '<p class="small muted">아직 가족 공유(Firebase)가 연결되지 않아 이 기기에만 저장돼요. README의 "Firebase 연결" 안내를 따라 설정하면 가족 모두 같은 기록을 봅니다.</p>'}
     </div>
     <div class="card"><h2>자동 업데이트</h2>
       <p class="small">경기 결과와 KBO 순위는 매일 밤 자동으로 가져와요. 직접 입력한 결과가 있으면 그게 우선이에요.</p>
@@ -973,12 +1062,19 @@ document.addEventListener('click', async e => {
   if (b.dataset.action === 'install-hide') { prefs.installHidden = true; savePrefs(); toast('설정 → 앱 설치에서 언제든 설치할 수 있어요'); return render(); }
   if (b.dataset.tab) { S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
   if (b.id === 'meBtn') { S.me = null; return render(); }
-  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${S.me}님!`); return render(); }
+  if (b.dataset.join) { S.joining = b.dataset.join; S.joinName = null; S.joinColor = null; window.scrollTo(0, 0); return render(); }
+  if (b.dataset.color) { S.joinColor = +b.dataset.color; return renderJoin(); }
+  if (b.id === 'joinCancel') { S.joining = null; return render(); }
+  if (b.id === 'joinOk') return joinSave();
+  if (b.id === 'invShare') return shareInvite();
+  if (b.id === 'invCopy') { await navigator.clipboard?.writeText(store.data.invite || ''); return toast('코드를 복사했어요'); }
+  if (b.id === 'codeChange') return changeCode();
+  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${nameOf(S.me)}님!`); return render(); }
   if (b.dataset.month) return goMonth(+b.dataset.month);
   if (b.dataset.go) {
     const g = S.games.find(x => x.key === b.dataset.go); if (!g) return;
     const on = !g.attend.includes(S.me);
-    return save({ g: { [g.key]: { attend: { [S.me]: on ? true : null } } } }, on ? `${S.me} 직관 ✓` : `${S.me} 직관 취소`);
+    return save({ g: { [g.key]: { attend: { [S.me]: on ? true : null } } } }, on ? `${nameOf(S.me)} 직관 ✓` : `${nameOf(S.me)} 직관 취소`);
   }
   if (b.dataset.key) return openSheet(b.dataset.key);
   if (b.dataset.pid) return openPlayer(b.dataset.pid);

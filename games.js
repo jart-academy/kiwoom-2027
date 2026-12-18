@@ -1,6 +1,5 @@
 // 기본 일정 + 자동 결과(data/results.json) + 가족 수동 기록을 합쳐 최종 경기 목록을 만든다
 import { BASE_GAMES, TBD_GAMES, AWAY_VENUE } from './schedule.js';
-import { MEMBERS } from './config.js';
 
 const resultOf = (our, their) =>
   our == null || their == null ? null : our > their ? 'W' : our < their ? 'L' : 'D';
@@ -65,7 +64,7 @@ function finalize(x, u, extra) {
     }
     if (result) status = 'final';
   }
-  const attend = MEMBERS.filter(m => u.attend?.[m]);
+  const attend = Object.keys(u.attend || {}).filter(m => u.attend[m]);
   const makeup = Object.entries(extra).find(([, e]) => e.from === x.key)?.[0];
   return {
     ...x, status, result, our, their, src,
