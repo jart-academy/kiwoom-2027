@@ -12,7 +12,8 @@ const nowIso = () => new Date().toISOString();
 // 내용이 바뀌었을 때만 저장 (불필요한 커밋 방지)
 async function save(file, data, key) {
   const prev = JSON.parse(await readFile(out(file), 'utf8').catch(() => '{}'));
-  if (JSON.stringify(prev[key]) === JSON.stringify(data[key]) && prev.season === data.season) { console.log(file, '변경 없음'); return; }
+  const pick = o => [].concat(key).map(k => o[k]);
+  if (JSON.stringify(pick(prev)) === JSON.stringify(pick(data)) && prev.season === data.season) { console.log(file, '변경 없음'); return; }
   await writeFile(out(file), JSON.stringify(data, null, 1) + '\n');
 }
 
@@ -127,8 +128,99 @@ async function updateStandings() {
   console.log(`standings: ${data.date} ${rows.map(r => r.rank + r.team).join(' ')}`);
 }
 
+/* ---------------- 키움 선수 기록 (타자·투수) ---------------- */
+// KBO 기록 페이지는 ASP.NET 폼이라 시즌·팀을 고르는 '포스트백'으로 조회해야 한다
+const PB = 'ctl00$ctl00$ctl00$cphContents$cphContents$cphContents$';
+class AspPage {
+  constructor(path) { this.url = BASE + path; this.cookies = {}; this.html = ''; }
+  async req(body) {
+    const r = await fetch(this.url, {
+      method: body ? 'POST' : 'GET', body: body ? new URLSearchParams(body) : undefined,
+      headers: { ...UA, Referer: this.url, Cookie: Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join('; '),
+        ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    });
+    for (const c of r.headers.getSetCookie?.() || []) { const [kv] = c.split(';'); const i = kv.indexOf('='); this.cookies[kv.slice(0, i)] = kv.slice(i + 1); }
+    if (!r.ok) throw new Error(`${this.url}: HTTP ${r.status}`);
+    this.html = await r.text();
+    if (/<title>\s*에러/.test(this.html)) throw new Error(`${this.url}: KBO 에러 페이지`);
+    return this;
+  }
+  open() { return this.req(); }
+  form() {
+    const f = {};
+    for (const m of this.html.matchAll(/<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"/g)) f[m[1]] = m[2].replace(/&amp;/g, '&');
+    for (const m of this.html.matchAll(/<select name="([^"]+)"[\s\S]*?<\/select>/g)) {
+      const sel = m[0].match(/<option selected="selected" value="([^"]*)"/) || m[0].match(/<option value="([^"]*)"/);
+      if (sel) f[m[1]] = sel[1];
+    }
+    return f;
+  }
+  options(name) { const m = this.html.match(new RegExp(`<select name="[^"]*${name.replace(/\$/g, '\\$')}"[\\s\\S]*?</select>`)); return m ? [...m[0].matchAll(/<option[^>]*value="([^"]*)"/g)].map(x => x[1]) : []; }
+  post(target, values = {}) { return this.req({ ...this.form(), ...values, __EVENTTARGET: target, __EVENTARGUMENT: '' }); }
+  pages() { return [...new Set([...this.html.matchAll(/ucPager\$btnNo(\d+)/g)].map(m => +m[1]))].sort((a, b) => a - b); }
+  table(cls) {
+    const t = this.html.match(new RegExp(`<table[^>]*${cls}[\\s\\S]*?</table>`))?.[0];
+    if (!t) return [];
+    const trs = [...t.matchAll(/<tr[\s\S]*?<\/tr>/g)].map(m => m[0]);
+    const head = [...trs[0].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(m => strip(m[1]).join(''));
+    return trs.slice(1).map(tr => {
+      const cells = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => strip(m[1]).join(' ').replace(/&amp;/g, '&'));
+      if (!cells.length) return null;
+      const o = { id: tr.match(/playerId=(\d+)/)?.[1] || null };
+      head.forEach((h, i) => { o[h] = cells[i]; });
+      return o;
+    }).filter(Boolean);
+  }
+}
+// 시즌·팀(키움)을 고르고 모든 페이지의 표를 읽는다
+async function recordTable(path, season) {
+  const pg = await new AspPage(path).open();
+  if (String(pg.form()[PB + 'ddlSeason$ddlSeason']) !== String(season)) await pg.post(PB + 'ddlSeason$ddlSeason', { [PB + 'ddlSeason$ddlSeason']: String(season) });
+  await pg.post(PB + 'ddlTeam$ddlTeam', { [PB + 'ddlTeam$ddlTeam']: TEAM_ID });
+  let rows = pg.table('tData01');
+  for (const n of pg.pages().slice(1)) { await pg.post(PB + 'ucPager$btnNo' + n); rows = rows.concat(pg.table('tData01')); }
+  return rows;
+}
+async function roster() {
+  const pg = await new AspPage('/Player/Search.aspx').open();
+  const v = { [PB + 'ddlTeam']: TEAM_ID, [PB + 'ddlPosition']: '', [PB + 'txtSearchPlayerName']: '' };
+  await pg.post(PB + 'ddlTeam', v);
+  let rows = pg.table('tEx');
+  for (const n of pg.pages().slice(1)) { await pg.post(PB + 'ucPager$btnNo' + n, v); rows = rows.concat(pg.table('tEx')); }
+  return rows;
+}
+const rate = x => (x == null || x === '-' || x === '' ? '-' : String(x).replace(/^0(?=\.)/, ''));
+const int = x => +x || 0;
+async function updatePlayers() {
+  // 아직 시즌 기록이 없으면(개막 전) 가장 최근 시즌 기록을 보여 준다
+  const first = await new AspPage('/Record/Player/HitterBasic/Basic1.aspx').open();
+  const seasons = first.options('ddlSeason').map(Number).filter(Boolean);
+  const season = seasons.includes(SEASON) ? SEASON : Math.max(...seasons.filter(y => y <= SEASON));
+  const [h1, h2, run, p1, ros] = [
+    await recordTable('/Record/Player/HitterBasic/Basic1.aspx', season),
+    await recordTable('/Record/Player/HitterBasic/Basic2.aspx', season),
+    await recordTable('/Record/Player/Runner/Basic.aspx', season),
+    await recordTable('/Record/Player/PitcherBasic/Basic1.aspx', season),
+    await roster(),
+  ];
+  const byId = rows => new Map(rows.map(r => [r.id, r]));
+  const B2 = byId(h2), RUN = byId(run), NO = new Map(ros.map(r => [r.id, r['등번호'] || '']));
+  const hitters = h1.map(r => {
+    const b = B2.get(r.id) || {}, s = RUN.get(r.id) || {};
+    return { id: r.id, no: NO.get(r.id) || '', name: r['선수명'], G: int(r.G), PA: int(r.PA), AVG: rate(r.AVG), HR: int(r.HR), RBI: int(r.RBI),
+      OBP: rate(b.OBP), SLG: rate(b.SLG), OPS: rate(b.OPS), SB: int(s.SB) };
+  });
+  const pitchers = p1.map(r => ({ id: r.id, no: NO.get(r.id) || '', name: r['선수명'], G: int(r.G), ERA: r.ERA || '-', IP: r.IP || '0',
+    W: int(r.W), L: int(r.L), SV: int(r.SV), H: int(r.HLD), K: int(r.SO), WHIP: r.WHIP || '-' }));
+  if (!hitters.length && !pitchers.length) throw new Error('선수 기록이 비어 있음');
+  const data = { season, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', hitters, pitchers };
+  await save('players.json', data, ['hitters', 'pitchers']);
+  console.log(`players: ${season}시즌 타자 ${hitters.length}명, 투수 ${pitchers.length}명`);
+}
+
 let failed = 0;
-for (const job of [updateResults, updateStandings]) {
+const jobs = [updateResults, updateStandings, updatePlayers];
+for (const job of jobs) {
   try { await job(); } catch (e) { failed++; console.error(job.name, 'failed:', e.message); }
 }
-process.exit(failed === 2 ? 1 : 0);
+process.exit(failed === jobs.length ? 1 : 0);

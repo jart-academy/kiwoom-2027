@@ -13,7 +13,7 @@ const S = {
   tab: new URLSearchParams(location.search).get('tab') || localStorage.getItem('tab') || 'schedule',
   me: localStorage.getItem('me'),
   month: null,
-  auto: null, standings: null,
+  auto: null, standings: null, players: null, pTab: 'hit', pSort: null,
   games: [],
   statFilter: 'all',
 };
@@ -120,8 +120,8 @@ async function loadJSON(path) {
   } catch { return null; }
 }
 async function loadAuto() {
-  const [a, s] = await Promise.all([loadJSON('data/results.json'), loadJSON('data/standings.json')]);
-  S.auto = a; S.standings = s;
+  const [a, s, p] = await Promise.all([loadJSON('data/results.json'), loadJSON('data/standings.json'), loadJSON('data/players.json')]);
+  S.auto = a; S.standings = s; S.players = p;
   recompute(); render();
 }
 
@@ -137,7 +137,7 @@ function render() {
   $('#syncBar').textContent = syncText();
   if (!S.me) return renderWho();
   if (store.status === 'login') return renderLogin();
-  ({ schedule: renderSchedule, stats: renderStats, standings: renderStandings, settings: renderSettings })[S.tab]();
+  (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
 }
 
@@ -588,6 +588,62 @@ function renderStandings() {
   </div>`;
 }
 
+/* ---------------- 선수 기록 ---------------- */
+const HIT_COLS = ['AVG', 'HR', 'RBI', 'OBP', 'SLG', 'OPS', 'SB'];
+const PIT_COLS = ['ERA', 'IP', 'W', 'L', 'SV', 'H', 'K', 'WHIP'];
+const PIT_SORTS = ['ERA', 'IP', 'W', 'K', 'SV', 'H', 'WHIP'];
+const HIT_RATE = ['AVG', 'OBP', 'SLG', 'OPS'], PIT_LOW = ['ERA', 'WHIP'];
+const MIN_PA = 100, MIN_IP = 30;
+// "155 2/3" → 155.667 (정렬용) / "155⅔" (표시용)
+const ipNum = s => { const [a, b] = String(s).split(' '); let v = +a || 0; if (b) { const [n, d] = b.split('/'); v += n / d; } return v; };
+const ipTxt = s => String(s).replace(' 1/3', '⅓').replace(' 2/3', '⅔').replace(/^0(?=[⅓⅔])/, '');
+const numOr = (x, d) => (x === '-' || x === '' || x == null ? d : +x);
+
+function renderPlayers() {
+  const P = S.players;
+  if (!P?.hitters?.length && !P?.pitchers?.length) {
+    $('#view').innerHTML = `<div class="card"><h2>선수 기록</h2><div class="empty">선수 기록을 불러오는 중이에요.<br>시즌이 시작되면 매일 자동으로 업데이트돼요.</div></div>`;
+    return;
+  }
+  const isHit = S.pTab !== 'pit';
+  const sorts = isHit ? HIT_COLS : PIT_SORTS, cols = isHit ? HIT_COLS : PIT_COLS;
+  const sort = sorts.includes(S.pSort) ? S.pSort : sorts[0];
+  let list = (isHit ? P.hitters : P.pitchers).map(p => ({ ...p, ip: ipNum(p.IP) }));
+  let note = '';
+  if (isHit && HIT_RATE.includes(sort)) { list = list.filter(p => p.PA >= MIN_PA); note = `${MIN_PA}타석 이상`; }
+  if (!isHit && PIT_LOW.includes(sort)) { list = list.filter(p => p.ip >= MIN_IP); note = `${MIN_IP}이닝 이상`; }
+  const key = p => isHit ? (HIT_RATE.includes(sort) ? numOr(p[sort], -1) : p[sort])
+    : PIT_LOW.includes(sort) ? -numOr(p[sort], 99) : sort === 'IP' ? p.ip : p[sort];
+  list.sort((a, b) => key(b) - key(a) || (isHit ? b.PA - a.PA : b.ip - a.ip));
+  const show = (p, k) => k === 'IP' ? ipTxt(p.IP) : String(p[k] ?? '-');
+  const medals = ['gold', 'silver', 'bronze'];
+  const no = p => p.no ? esc(p.no) : '-';
+  const seasonNote = P.season !== SEASON ? `<p class="small muted" style="margin:0 2px 10px">※ ${P.season}시즌 기록이에요. ${SEASON}시즌이 개막하면 자동으로 바뀌어요.</p>` : '';
+  $('#view').innerHTML = `
+    <div class="ptabs"><button data-ptab="hit" class="${isHit ? 'on' : ''}">타자</button><button data-ptab="pit" class="${isHit ? '' : 'on'}">투수</button></div>
+    <div class="psorts">${sorts.map(k => `<button data-psort="${k}" class="num ${k === sort ? 'on' : ''}">${k}</button>`).join('')}</div>
+    ${seasonNote}
+    <div class="podium">${list.slice(0, 3).map((p, i) => `
+      <div class="medal-card ${medals[i]}"><span class="shine" aria-hidden="true"></span>
+        <small>${medals[i].toUpperCase()}</small>
+        <b class="pname"><span class="num">#${no(p)}</span>${esc(p.name)}</b>
+        <strong class="num">${esc(show(p, sort))}</strong><small>${sort}</small>
+      </div>`).join('')}</div>
+    <div class="row between plist-head"><b>${isHit ? '타자' : '투수'} ${list.length}명</b><span class="small muted">${note ? note + ' · ' : ''}${new Date(P.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</span></div>
+    <div class="card plist">${list.map((p, i) => `
+      <div class="prow">
+        <div class="ptop">
+          <span class="prank num ${i < 3 ? 'lead' : ''}">${i + 1}</span>
+          <span class="pno num">${no(p)}</span>
+          <b class="pn">${esc(p.name)}</b><small class="muted">${p.G}G</small>
+          <span class="pval"><b class="num">${esc(show(p, sort))}</b><small>${sort}</small></span>
+        </div>
+        <div class="pstats" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(k => `<div class="${k === sort ? 'on' : ''}"><small>${k}</small><b class="num">${esc(show(p, k))}</b></div>`).join('')}</div>
+      </div>`).join('')}
+    </div>
+    <p class="small muted" style="text-align:center">출처: ${esc(P.source || 'KBO 공식 홈페이지')}</p>`;
+}
+
 /* ---------------- 설정 ---------------- */
 function renderSettings() {
   $('#view').innerHTML = `
@@ -638,6 +694,8 @@ document.addEventListener('click', async e => {
   if (b.dataset.key) return openSheet(b.dataset.key);
   if (b.dataset.themeSet) { prefs.theme = b.dataset.themeSet; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
+  if (b.dataset.ptab) { S.pTab = b.dataset.ptab; S.pSort = null; return render(); }
+  if (b.dataset.psort) { S.pSort = b.dataset.psort; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
   if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }
   if (b.id === 'export') {
