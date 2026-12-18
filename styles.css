@@ -527,3 +527,20 @@ button.medal-card:active { transform: scale(.97); }
 .mrow b { flex: 1; }
 .btn.mini { width: auto; padding: 6px 12px; font-size: 13px; min-height: 0; }
 .who { grid-template-columns: repeat(3, 1fr); }
+
+/* ── 마스코트 ── */
+.mascot { display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.hero .hero-m { position: absolute; right: 2px; bottom: -6px; height: 118px; width: 112px; object-fit: contain; object-position: right bottom; filter: drop-shadow(0 6px 10px rgba(40,4,20,.35)); z-index: 0; }
+.hero-btns.with-m { padding-right: 108px; position: relative; z-index: 1; }
+.hero-btns.with-m .btn { padding-left: 8px; padding-right: 8px; }
+.hero.fam .fam-m { height: 74px; width: auto; margin: -6px 0 2px auto; filter: drop-shadow(0 4px 8px rgba(40,4,20,.3)); }
+.mpair { display: flex; justify-content: center; align-items: flex-end; gap: 4px; margin: 0 0 10px; }
+.mpair .mascot { height: 132px; width: auto; filter: drop-shadow(0 8px 12px rgba(86,16,48,.22)); }
+.mpair .mascot:first-child { transform: rotate(-4deg); }
+.mpair .mascot:last-child { height: 124px; transform: rotate(4deg); }
+.empty .empty-m { display: inline-block; height: 96px; width: auto; margin-bottom: 6px; opacity: .95; }
+.m-say { display: flex; align-items: center; gap: 10px; margin: 12px 0 2px; padding: 10px 14px 10px 8px; border-radius: 18px; background: var(--chip); border: 1.5px solid var(--chip-bd); }
+.m-say .mascot { height: 64px; width: auto; flex: none; }
+.m-say p { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.m-say p b { display: block; font-size: 11.5px; color: var(--gold); letter-spacing: .02em; }
+.m-say.res-W { border-color: var(--gold); background: linear-gradient(180deg, rgba(243,214,143,.25), rgba(243,214,143,.08)); }

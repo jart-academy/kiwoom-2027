@@ -198,6 +198,16 @@ const dotsOf = list => list.map(a => `<i class="dot ${mc(a)}"></i>`).join('');
 /* ---------------- 처음: 사용자 선택 ---------------- */
 const whoGrid = () => `<div class="who">${members().map(x => `<button data-me="${esc(x.id)}" class="${S.me === x.id ? 'on' : ''}">${av(x.id)}${esc(x.name)}</button>`).join('')}<button class="new" data-join="new"><span class="av">+</span>새로 참여</button></div>`;
 // 새로 참여하기 / 이름·색 수정 (S.joining = 'new' 또는 사람 id)
+// ── 마스코트 (턱돌이·동글이, 구단 공식 배포 이미지) ──
+const MASCOT = { tuk: '턱돌이', dong: '동글이' };
+const POSES = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'sd1', 'sd2', 'sd3', 'sd4'];
+const mascotOn = () => prefs.mascot !== false;
+const mImg = (k, cls = '', alt = '') => mascotOn() ? `<img class="mascot ${cls}" src="icons/mascot/${k}.webp" alt="${alt}" aria-hidden="${alt ? 'false' : 'true'}" loading="lazy" decoding="async">` : '';
+const dayPose = (salt = 0) => { const d = new Date(); return POSES[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate() + salt) % POSES.length]; };
+const mPair = () => mascotOn() ? `<div class="mpair">${mImg('tuk', '', '턱돌이')}${mImg('dong', '', '동글이')}</div>` : '';
+const mEmpty = (pose = 'sd3') => mascotOn() ? `<img class="mascot empty-m" src="icons/mascot/${pose}.webp" alt="" aria-hidden="true" loading="lazy"><br>` : '';
+const RES_LINE = { W: ['a2', '턱돌이', '이겼다! 오늘도 히어로즈 최고!'], L: ['sd4', '동글이', '괜찮아요, 다음 경기에서 이겨요!'], D: ['sd1', '턱돌이', '끝까지 팽팽했던 승부!'] };
+
 function renderJoin() {
   const id = S.joining, me = id !== 'new' ? members().find(x => x.id === id) : null;
   const used = members().filter(x => x.id !== id).map(x => x.color);
@@ -263,6 +273,7 @@ async function changeCode() {
 function renderWho() {
   $('#view').innerHTML = `
     <div class="card">
+      ${mPair()}
       <h2>누가 사용하나요?</h2>
       <p class="muted small" style="margin-top:-4px">이 기기를 쓰는 사람을 골라주세요. 처음이면 <b>새로 참여</b>를 눌러요.</p>
       ${whoGrid()}
@@ -272,7 +283,7 @@ function renderWho() {
 function renderLogin() {
   $('#view').innerHTML = `
     <div class="card">
-      <img class="login-logo" src="icons/emblem.png" alt="키움 히어로즈 엠블럼">
+      ${mascotOn() ? mPair() : '<img class="login-logo" src="icons/emblem.png" alt="키움 히어로즈 엠블럼">'}
       <h2>가족 방 들어가기</h2>
       <p class="muted small">가족에게 받은 <b>초대 코드</b>를 입력하세요. 한 번만 입력하면 돼요.</p>
       <form id="loginForm">
@@ -333,12 +344,13 @@ function renderSchedule() {
         </div>
         <div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>
       </div>
-      <div class="hero-btns">
+      ${mImg(dayPose(), 'hero-m')}
+      <div class="hero-btns${mascotOn() ? ' with-m' : ''}">
         <button class="btn gold" data-go="${esc(next.key)}">${going ? '직관 가요 ✓' : '직관 갈래요'}</button>
         <button class="btn glass" data-key="${esc(next.key)}">경기 정보</button>
       </div>
     </section>`;
-  } else hero = `<section class="hero"><div class="eyebrow gold">2027 SEASON</div><div class="hero-opp">시즌 종료</div><div class="hero-sub">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div></section>`;
+  } else hero = `<section class="hero">${mImg('a2', 'hero-m')}<div class="eyebrow gold">2027 SEASON</div><div class="hero-opp">시즌 종료</div><div class="hero-sub">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div></section>`;
 
   let html = installBanner() + hero + `
   <div class="kpis">
@@ -539,7 +551,8 @@ function renderSheet() {
     <div style="text-align:center;margin-top:8px">${g.src === 'auto' ? '<span class="tag auto">✓ KBO 자동 기록</span>'
       : g.src === 'manual' ? '<span class="tag manual">직접 입력</span>'
       : g.status === 'canceled' ? `<span class="tag">${g.auto ? 'KBO 발표 · ' : ''}${esc(g.auto?.reason || '우천취소')}</span>`
-      : '<span class="small muted">아직 자동 결과가 없어요</span>'}</div>` : '';
+      : '<span class="small muted">아직 자동 결과가 없어요</span>'}</div>
+    ${g.result && mascotOn() ? `<div class="m-say res-${g.result}">${mImg(RES_LINE[g.result][0])}<p><b>${RES_LINE[g.result][1]}</b>${RES_LINE[g.result][2]}</p></div>` : ''}` : '';
 
   const famLbl = upcoming ? '함께 가는 가족' : '직관한 가족';
   const nAtt = g.attend.length;
@@ -704,7 +717,7 @@ function renderStats() {
         <div><div class="eyebrow gold">FAMILY TOGETHER</div><div style="font-size:16px;font-weight:900;margin-top:4px">모두 함께 간 날</div>
           <div class="hero-sub">${togR.n}경기 · ${wl(togR)}</div>
           ${togR.pct != null && team.pct != null ? `<div class="small gold" style="margin-top:6px;font-weight:700">팀 전체 ${pct(team)}보다 ${togR.pct >= team.pct ? '+' : ''}${(togR.pct - team.pct).toFixed(3).replace('0.', '.')}</div>` : ''}</div>
-        <div style="text-align:right"><div class="num glow">${pct(togR)}</div>${togR.pct != null && togR.pct >= .5 ? '<div class="small gold" style="font-weight:700">가족 승리 요정 ✦</div>' : ''}</div>
+        <div style="text-align:right">${mImg(togR.pct != null && togR.pct >= .5 ? 'a2' : 'sd2', 'fam-m')}<div class="num glow">${pct(togR)}</div>${togR.pct != null && togR.pct >= .5 ? '<div class="small gold" style="font-weight:700">가족 승리 요정 ✦</div>' : ''}</div>
       </div>
     </section>
     <div class="card">
@@ -719,7 +732,7 @@ function renderStats() {
     <div class="card">
       <h2>직관 경기</h2>
       <div class="filters">${['all', ...memberIds()].map(x => `<button data-sf="${esc(x)}" class="${f === x ? 'on' : ''}">${x === 'all' ? '전체' : esc(nameOf(x))}</button>`).join('')}</div>
-      <div class="list">${shown.map(listItem).join('') || '<div class="empty">아직 직관 기록이 없어요.<br>일정에서 경기를 눌러 직관 체크!</div>'}</div>
+      <div class="list">${shown.map(listItem).join('') || '<div class="empty">' + mEmpty('sd2') + '아직 직관 기록이 없어요.<br>일정에서 경기를 눌러 직관 체크!</div>'}</div>
     </div>`;
 }
 
@@ -741,7 +754,7 @@ function renderStandings() {
   const st = S.standings;
   const rec = record(S.games);
   if (!st?.rows?.length) {
-    $('#view').innerHTML = `<div class="card"><h2>KBO 팀 순위</h2><div class="empty">시즌이 시작되면 매일 자동으로 업데이트돼요.<br>${SEASON}시즌 개막: 3월 20일</div></div>
+    $('#view').innerHTML = `<div class="card"><h2>KBO 팀 순위</h2><div class="empty">${mEmpty('sd3')}시즌이 시작되면 매일 자동으로 업데이트돼요.<br>${SEASON}시즌 개막: 3월 20일</div></div>
       <div class="card"><h2>키움 시즌 성적 (기록 기준)</h2><div class="big">${rec.W}승 ${rec.L}패 ${rec.D}무</div></div>`;
     return;
   }
@@ -898,7 +911,7 @@ function playerSheetClick(e) {
 function renderPlayers() {
   const P = S.players;
   if (!P?.hitters?.length && !P?.pitchers?.length) {
-    $('#view').innerHTML = `<div class="card"><h2>선수 기록</h2><div class="empty">선수 기록을 불러오는 중이에요.<br>시즌이 시작되면 매일 자동으로 업데이트돼요.</div></div>`;
+    $('#view').innerHTML = `<div class="card"><h2>선수 기록</h2><div class="empty">${mEmpty('sd1')}선수 기록을 불러오는 중이에요.<br>시즌이 시작되면 매일 자동으로 업데이트돼요.</div></div>`;
     return;
   }
   const isHit = S.pTab !== 'pit';
@@ -1003,6 +1016,11 @@ function renderSettings() {
         <button data-theme-set="light" class="${prefs.theme !== 'dark' ? 'on' : ''}">☀︎ 라이트 (아이보리 골드)</button>
         <button data-theme-set="dark" class="${prefs.theme === 'dark' ? 'on' : ''}">☾ 다크 (버건디 골드)</button>
       </div>
+      <div class="lbl2" style="margin-top:14px">마스코트 (턱돌이·동글이)</div>
+      <div class="seg">
+        <button data-mascot="on" class="${mascotOn() ? 'on' : ''}">보이기</button>
+        <button data-mascot="off" class="${mascotOn() ? '' : 'on'}">숨기기</button>
+      </div>
     </div>
     <div class="card"><h2>앱 설치</h2>${installCardBody()}</div>
     <div class="card"><h2>알림</h2>${pushCardBody()}</div>
@@ -1078,6 +1096,7 @@ document.addEventListener('click', async e => {
   }
   if (b.dataset.key) return openSheet(b.dataset.key);
   if (b.dataset.pid) return openPlayer(b.dataset.pid);
+  if (b.dataset.mascot) { prefs.mascot = b.dataset.mascot === 'on'; savePrefs(); return render(); }
   if (b.dataset.themeSet) { prefs.theme = b.dataset.themeSet; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
   if (b.dataset.ptab) { S.pTab = b.dataset.ptab; S.pSort = null; return render(); }
