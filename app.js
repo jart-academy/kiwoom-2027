@@ -1,5 +1,5 @@
 import { SEASON, ALLSTAR_BREAK, AWAY_VENUE } from './schedule.js';
-import { MEMBERS, FIREBASE_CONFIG } from './config.js';
+import { MEMBERS, MEMBER_COLOR, FIREBASE_CONFIG } from './config.js';
 import { buildGames, record } from './games.js';
 import { Store } from './store.js';
 
@@ -34,6 +34,12 @@ const daysUntil = d => Math.round((new Date(d + 'T00:00:00') - new Date(todayStr
 let installPrompt = null;
 const prefs = JSON.parse(localStorage.getItem('prefs') || '{}');
 const savePrefs = () => localStorage.setItem('prefs', JSON.stringify(prefs));
+function applyTheme() {
+  const t = prefs.theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#55122f' : '#7d1f47');
+}
+applyTheme();
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function inAppBrowser() {
@@ -146,7 +152,9 @@ function syncText() {
   return '⚠️ 동기화 오류 (' + st.replace('error:', '') + ')';
 }
 
-const av = (m, cls = 'av') => `<span class="${cls} m${MEMBERS.indexOf(m)}">${esc(m[0])}</span>`;
+const mc = m => 'm' + (MEMBER_COLOR[m] ?? MEMBERS.indexOf(m));
+const av = (m, cls = 'av') => `<span class="${cls} ${mc(m)}">${esc(m[0])}</span>`;
+const dotsOf = list => list.map(a => `<i class="dot ${mc(a)}"></i>`).join('');
 
 /* ---------------- 처음: 사용자 선택 ---------------- */
 function renderWho() {
@@ -199,20 +207,34 @@ function renderSchedule() {
   const myRec = record(S.games.filter(g => g.attend.includes(S.me)));
   const tbd = S.games.filter(g => !g.date);
 
-  let html = installBanner() + `
-  <div class="summary">
-    <div class="card">
-      <div class="muted small">다음 경기</div>
-      ${next ? `<div class="next-opp" style="margin-top:4px">${next.home ? 'vs' : '@'} ${esc(next.opp)}</div>
-        <div class="small muted">${fmtDate(next.date)} · ${esc(next.venue)}</div>
-        <div style="margin-top:6px"><span class="dday">${daysUntil(next.date) === 0 ? 'TODAY' : 'D-' + daysUntil(next.date)}</span></div>`
-        : '<div class="next-opp" style="margin-top:4px">시즌 종료</div>'}
-    </div>
-    <div class="card">
-      <div class="muted small">팀 성적</div>
-      <div class="big" style="margin-top:4px">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div>
-      <div class="small muted">${S.me} 직관 ${myRec.n ? `${myRec.W}승 ${myRec.L}패${myRec.D ? ` ${myRec.D}무` : ''}` : '아직 없음'}</div>
-    </div>
+  const famGames = S.games.filter(g => g.attend.length && g.status !== 'canceled').length;
+  const pctTxt = r => r.pct == null ? '-' : r.pct.toFixed(3).replace(/^0/, '');
+  let hero;
+  if (next) {
+    const dd = daysUntil(next.date);
+    const going = next.attend.includes(S.me);
+    hero = `<section class="hero">
+      <div class="shine" aria-hidden="true"></div>
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow gold">NEXT GAME${next.home ? ' · 고척 홈' : ' · 원정'}</div>
+          <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}</div>
+          <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
+        </div>
+        <div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>
+      </div>
+      <div class="hero-btns">
+        <button class="btn gold" data-go="${esc(next.key)}">${going ? '직관 가요 ✓' : '직관 갈래요'}</button>
+        <button class="btn glass" data-key="${esc(next.key)}">경기 정보</button>
+      </div>
+    </section>`;
+  } else hero = `<section class="hero"><div class="eyebrow gold">2027 SEASON</div><div class="hero-opp">시즌 종료</div><div class="hero-sub">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div></section>`;
+
+  let html = installBanner() + hero + `
+  <div class="kpis">
+    <div class="kpi"><span>팀 성적</span><b class="num foil-text">${rec.W}-${rec.L}${rec.D ? '-' + rec.D : ''}</b><small>승률 ${pctTxt(rec)}</small></div>
+    <div class="kpi"><span>${esc(S.me)} 직관 승률</span><b class="num foil-text">${pctTxt(myRec)}</b><small>${myRec.W}승 ${myRec.L}패</small></div>
+    <div class="kpi"><span>가족 직관</span><b class="num foil-text">${famGames}</b><small>경기</small></div>
   </div>
   <div class="months" style="margin-top:12px">
     ${MONTHS.map(m => `<button data-month="${m}" class="${S.month === m ? 'on' : ''}">${m}월</button>`).join('')}
@@ -261,7 +283,7 @@ function renderSchedule() {
     cells += `<button class="cell ${cls.join(' ')}" data-key="${esc(g.key)}">
       <span class="d">${d}${gs.length > 1 ? ' DH' : ''}</span>${badge}
       <span class="opp">${esc(g.opp)}</span><span class="ven">${esc(g.venue)}</span>
-      <span class="dots">${att.map(a => `<i class="dot m${MEMBERS.indexOf(a)}"></i>`).join('')}</span>
+      <span class="dots">${dotsOf(att)}</span>
     </button>`;
   }
 
@@ -272,7 +294,7 @@ function renderSchedule() {
     <div class="legend">
       <span><i style="background:var(--b)"></i>홈(고척)</span>
       <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
-      ${MEMBERS.map((x, i) => `<span><i class="m${i}" style="border-radius:50%"></i>${esc(x)}</span>`).join('')}
+      ${MEMBERS.map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(x)}</span>`).join('')}
       <span>☔ 우천취소</span>
     </div>
   </div>
@@ -289,7 +311,7 @@ function listItem(g) {
     <span class="small muted" style="width:62px;flex:none">${fmtDate(g.date)}</span>
     <span class="ha ${g.home ? 'H' : 'A'}">${g.home ? '홈' : '원정'}</span>
     <span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.movedTo ? ` → ${fmtDate(g.movedTo, false)} 순연` : ''}${g.from ? ' · 순연/추가' : ''}</span></span>
-    <span class="dots">${g.attend.map(a => `<i class="dot m${MEMBERS.indexOf(a)}"></i>`).join('')}</span>
+    <span class="dots">${dotsOf(g.attend)}</span>
     <span class="small" style="min-width:34px;text-align:right">${score}</span>${res}
   </button>`;
 }
@@ -314,14 +336,14 @@ function renderSheet() {
   sheet.hidden = false;
   sheet.innerHTML = `<div class="sheet" role="dialog">
     <div class="grab"></div>
-    <div class="row between">
-      <div>
-        <div class="small muted">${g.date ? fmtDate(g.date) : '미편성'}${g.time ? ' ' + esc(g.time) : ''} · ${g.home ? '홈' : '원정'} · ${esc(g.venue)}</div>
-        <h3>${g.home ? '키움 vs ' : '키움 @ '}${esc(g.opp)}</h3>
-      </div>
-      <div style="text-align:right"><b>${statusLabel}</b><br>
-        ${g.src ? `<span class="tag ${g.src}">${g.src === 'auto' ? '자동 기록' : '직접 입력'}</span>` : ''}</div>
+    <div class="small muted" style="text-align:center">${g.date ? fmtDate(g.date) : '미편성'}${g.time ? ' ' + esc(g.time) : ''} · ${g.home ? '홈' : '원정'} · ${esc(g.venue)}</div>
+    <div class="board ${g.result ? 'res-' + g.result : ''}">
+      ${g.result ? `<div class="ribbon foil">${{ W: 'WIN', L: 'LOSE', D: 'DRAW' }[g.result]}</div>` : g.status === 'canceled' ? '<div class="ribbon rain">우천취소</div>' : ''}
+      <div class="team ${g.home ? '' : 'us'}"><i>${g.home ? esc(g.opp) : '키움'}</i><small>원정</small></div>
+      <div class="score num">${g.our != null ? (g.home ? `<b>${g.their}</b><em>:</em><b class="our">${g.our}</b>` : `<b class="our">${g.our}</b><em>:</em><b>${g.their}</b>`) : `<em class="vs">${g.result ? RES_TXT[g.result] : 'VS'}</em>`}</div>
+      <div class="team ${g.home ? 'us' : ''}"><i>${g.home ? '키움' : esc(g.opp)}</i><small>홈</small></div>
     </div>
+    <div style="text-align:center;margin-top:8px">${g.src ? `<span class="tag ${g.src}">${g.src === 'auto' ? '✓ KBO 자동 기록' : '직접 입력'}</span>` : `<span class="small muted">${statusLabel}</span>`}</div>
     ${g.movedTo ? `<div class="info" style="margin-top:12px">☔ 우천취소 → <b>${fmtDate(g.movedTo)}</b> 순연 경기</div>` : ''}
     ${g.from ? `<div class="info" style="margin-top:12px">${g.from.startsWith('tbd|') ? '미편성 경기 날짜 지정' : `☔ ${fmtDate(g.from.split('|')[0])} 우천취소 경기의 순연 경기`}</div>` : ''}
 
@@ -333,7 +355,7 @@ function renderSheet() {
     <div class="sec"><span class="lbl">경기 결과 ${autoInfo ? `<span class="tag auto">${esc(autoInfo)}</span>` : ''}</span>
       <div class="seg">
         ${['W', 'L', 'D'].map(r => `<button data-res="${r}" class="${r} ${g.result === r && g.src === 'manual' ? 'on' : g.result === r ? 'on' : ''}">${RES_TXT[r]}</button>`).join('')}
-        <button data-res="R" class="R ${g.status === 'canceled' ? 'on' : ''}">☔ 우천취소</button>
+        <button data-res="R" class="R ${g.status === 'canceled' ? 'on' : ''}">우천취소</button>
       </div>
     </div>
     <div class="sec"><span class="lbl">점수 (선택)</span>
@@ -424,13 +446,25 @@ function renderStats() {
   const bar = r => r.n ? `<div class="bar"><i style="width:${r.W / r.n * 100}%;background:var(--win)"></i><i style="width:${r.D / r.n * 100}%;background:var(--draw)"></i><i style="width:${r.L / r.n * 100}%;background:var(--lose)"></i></div>` : '<div class="bar"></div>';
   const wl = r => `${r.W}승 ${r.L}패${r.D ? ` ${r.D}무` : ''}`;
 
+  const ranked = MEMBERS.map(m => ({ m, r: record(S.games.filter(g => g.attend.includes(m) && g.result)) }))
+    .sort((a, b) => (b.r.pct ?? -1) - (a.r.pct ?? -1) || b.r.n - a.r.n);
+  const rankOf = m => { const me = ranked.find(x => x.m === m).r; if (me.pct == null) return null; return ranked.filter(x => x.r.pct != null && (x.r.pct > me.pct || (x.r.pct === me.pct && x.r.n > me.n))).length; };
+  const MEDAL = ['gold', 'silver', 'bronze'];
+  // 승률·경기 수가 같으면 같은 순위
+  const C = 2 * Math.PI * 36;
   const people = MEMBERS.map(m => {
     const list = S.games.filter(g => g.attend.includes(m));
     const st = statsFor(list.filter(g => g.result));
-    return `<div class="card">
-      <div class="pc">${av(m)}
-        <div><b style="font-size:16px">${esc(m)}</b><div class="small muted">직관 ${list.filter(g => g.status !== 'canceled').length}경기 · ${wl(st.all)}</div>${bar(st.all)}</div>
-        <div class="pct">${pct(st.all)}<small>직관 승률</small></div>
+    const rk = rankOf(m);
+    const p = st.all.pct ?? 0;
+    return `<div class="card pcard">
+      <div class="pc">
+        <div class="ring"><svg viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="36" class="track"></circle><circle cx="43" cy="43" r="36" class="arc ${mc(m)}s" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 43 43)"></circle></svg>${av(m, 'av big3d')}</div>
+        <div>
+          <div class="row between"><b style="font-size:17px">${esc(m)}</b>${rk != null ? `<span class="medal ${MEDAL[rk]}">${rk === 0 ? '승률 1위' : rk + 1 + '위'}</span>` : ''}</div>
+          <div class="row" style="gap:8px;align-items:baseline"><span class="num foil-text pctbig">${pct(st.all)}</span><span class="small muted">직관 ${list.filter(g => g.status !== 'canceled').length}경기</span></div>
+          <div class="chips"><span class="c-w">${st.all.W}승</span><span class="c-l">${st.all.L}패</span><span class="c-d">${st.all.D}무</span></div>
+        </div>
       </div>
       <div class="split"><div>고척(홈)<b>${pct(st.home)}</b>${wl(st.home)}</div><div>원정<b>${pct(st.away)}</b>${wl(st.away)}</div><div>예정<b>${list.filter(g => !g.result && g.status !== 'canceled').length}</b>경기</div></div>
     </div>`;
@@ -444,6 +478,15 @@ function renderStats() {
   const shown = S.games.filter(g => g.attend.length && (f === 'all' || g.attend.includes(f)));
   return $('#view').innerHTML = `
     <div class="people">${people}</div>
+    <section class="hero fam">
+      <div class="shine" aria-hidden="true"></div>
+      <div class="row between">
+        <div><div class="eyebrow gold">FAMILY TOGETHER</div><div style="font-size:16px;font-weight:900;margin-top:4px">셋이 함께 간 날</div>
+          <div class="hero-sub">${togR.n}경기 · ${wl(togR)}</div>
+          ${togR.pct != null && team.pct != null ? `<div class="small gold" style="margin-top:6px;font-weight:700">팀 전체 ${pct(team)}보다 ${togR.pct >= team.pct ? '+' : ''}${(togR.pct - team.pct).toFixed(3).replace('0.', '.')}</div>` : ''}</div>
+        <div style="text-align:right"><div class="num glow">${pct(togR)}</div>${togR.pct != null && togR.pct >= .5 ? '<div class="small gold" style="font-weight:700">가족 승리 요정 ✦</div>' : ''}</div>
+      </div>
+    </section>
     <div class="card">
       <h2>가족 기록</h2>
       <table>
@@ -487,6 +530,12 @@ function renderSettings() {
     <div class="card"><h2>나는…</h2>
       <div class="who">${MEMBERS.map(m => `<button data-me="${esc(m)}" class="${S.me === m ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
     </div>
+    <div class="card"><h2>디자인</h2>
+      <div class="seg">
+        <button data-theme-set="light" class="${prefs.theme !== 'dark' ? 'on' : ''}">☀︎ 라이트 (아이보리 골드)</button>
+        <button data-theme-set="dark" class="${prefs.theme === 'dark' ? 'on' : ''}">☾ 다크 (버건디 골드)</button>
+      </div>
+    </div>
     <div class="card"><h2>앱 설치</h2>${installCardBody()}</div>
     <div class="card"><h2>동기화</h2>
       <p class="small">${esc(syncText())}</p>
@@ -517,7 +566,13 @@ document.addEventListener('click', async e => {
   if (b.id === 'meBtn') { S.me = null; return render(); }
   if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${S.me}님!`); return render(); }
   if (b.dataset.month) { S.month = +b.dataset.month; return render(); }
+  if (b.dataset.go) {
+    const g = S.games.find(x => x.key === b.dataset.go); if (!g) return;
+    const on = !g.attend.includes(S.me);
+    return save({ g: { [g.key]: { attend: { [S.me]: on ? true : null } } } }, on ? `${S.me} 직관 ✓` : `${S.me} 직관 취소`);
+  }
   if (b.dataset.key) return openSheet(b.dataset.key);
+  if (b.dataset.themeSet) { prefs.theme = b.dataset.themeSet; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
   if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }

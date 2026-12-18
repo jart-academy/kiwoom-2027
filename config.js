@@ -11,4 +11,6 @@ export const FIREBASE_CONFIG = {
 };
 // Firebase 콘솔에서 만든 가족 공용 로그인 이메일
 export const FAMILY_EMAIL = 'family@heroes2027.app';
-export const MEMBERS = ['민혁', '정은', '도윤'];
+export const MEMBERS = ['도윤', '정은', '민혁'];
+// 사람별 고유 색 (순서를 바꿔도 색은 유지)
+export const MEMBER_COLOR = { 민혁: 0, 정은: 1, 도윤: 2 };
