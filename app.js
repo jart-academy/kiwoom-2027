@@ -317,7 +317,7 @@ function listItem(g) {
 }
 
 /* ---------------- 경기 상세 시트 ---------------- */
-function openSheet(key) { S.openKey = key; renderSheet(); }
+function openSheet(key) { S.openKey = key; S.editRes = false; renderSheet(); }
 function closeSheet() { S.openKey = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; s.dataset.key = ''; }
 
 function renderSheet() {
@@ -325,60 +325,110 @@ function renderSheet() {
   if (!g) return closeSheet();
   const u = g.manual || {};
   const t = todayStr();
-  const statusLabel = g.result ? `${RES_TXT[g.result]}${g.our != null ? ` ${g.our}:${g.their}` : ''}`
-    : g.status === 'canceled' ? '우천취소' : g.date && g.date < t ? '결과 미입력' : '경기 전';
-  const autoInfo = g.auto ? (g.auto.status === 'final' ? `자동: ${g.auto.our}:${g.auto.their}` : g.auto.status === 'canceled' ? `자동: 취소${g.auto.reason ? ` (${g.auto.reason})` : ''}` : '') : '';
   const sheet = $('#sheet');
   const keep = sheet.dataset.key === g.key
     ? Object.fromEntries(['memo', 'our', 'their', 'newDate'].map(id => [id, $('#' + id)?.value])) : null;
   const scroll = sheet.firstElementChild?.scrollTop || 0;
   sheet.dataset.key = g.key;
   sheet.hidden = false;
-  sheet.innerHTML = `<div class="sheet" role="dialog">
-    <div class="grab"></div>
-    <div class="small muted" style="text-align:center">${g.date ? fmtDate(g.date) : '미편성'}${g.time ? ' ' + esc(g.time) : ''} · ${g.home ? '홈' : '원정'} · ${esc(g.venue)}</div>
+  const upcoming = !!g.date && g.date >= t && !g.result && g.status !== 'canceled';
+  const needsResult = !!g.date && !upcoming && !g.result && g.status !== 'canceled';
+  const manualRes = !!(u.result || u.status || u.our != null);
+  const showEditor = !!g.date && !upcoming && (needsResult || S.editRes);
+  const going = g.attend.includes(S.me);
+  const dd = g.date ? daysUntil(g.date) : null;
+  const ddTxt = dd == null ? '' : dd === 0 ? 'D-DAY' : 'D-' + dd;
+  const ddSub = dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : g.date ? fmtDate(g.date, false) : '';
+
+  const head = `
+    <div class="row between" style="align-items:flex-start">
+      <div>
+        <div class="small muted">${g.date ? fmtDate(g.date) : '날짜 미정 (미편성)'}${g.time ? ' ' + esc(g.time) : ''} · ${esc(g.venue)}</div>
+        <div class="row" style="gap:8px;margin-top:4px">
+          <h3 class="sheet-title"><span>${g.home ? 'vs' : '@'}</span>${esc(g.opp)}</h3>
+          <span class="ha ${g.home ? 'H' : 'A'}">${g.home ? '고척 홈' : '원정'}</span>
+        </div>
+      </div>
+      ${upcoming ? `<div class="foil dday sm"><b class="num">${ddTxt}</b><small>${ddSub}</small></div>` : ''}
+    </div>`;
+
+  const goBtn = upcoming ? (going ? `
+    <div class="ticket">
+      <div class="shine" aria-hidden="true"></div>
+      <span class="spark" style="top:12px;right:90px;font-size:12px" aria-hidden="true">✦</span>
+      <span class="spark" style="bottom:12px;right:126px;font-size:8px;animation-delay:.7s" aria-hidden="true">✦</span>
+      <div><div class="eyebrow gold">MY TICKET</div><b>${esc(S.me)} 직관 확정 ✓</b><small>${dd === 0 ? '오늘' : dd === 1 ? '내일' : fmtDate(g.date, false) + '에'} ${esc(g.venue)}에서 만나요!</small></div>
+      <button class="btn glass sm" data-go="${esc(g.key)}">취소</button>
+    </div>` : `
+    <button class="go-btn" data-go="${esc(g.key)}">
+      <span class="shine" aria-hidden="true"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg>
+      <span><b>직관 갈래요</b><small>누르면 ${esc(S.me)} 직관으로 바로 체크돼요</small></span>
+    </button>`) : '';
+
+  const board = !upcoming && g.date ? `
     <div class="board ${g.result ? 'res-' + g.result : ''}">
       ${g.result ? `<div class="ribbon foil">${{ W: 'WIN', L: 'LOSE', D: 'DRAW' }[g.result]}</div>` : g.status === 'canceled' ? '<div class="ribbon rain">우천취소</div>' : ''}
       <div class="team ${g.home ? '' : 'us'}"><i>${g.home ? esc(g.opp) : '키움'}</i><small>원정</small></div>
-      <div class="score num">${g.our != null ? (g.home ? `<b>${g.their}</b><em>:</em><b class="our">${g.our}</b>` : `<b class="our">${g.our}</b><em>:</em><b>${g.their}</b>`) : `<em class="vs">${g.result ? RES_TXT[g.result] : 'VS'}</em>`}</div>
+      <div class="score num">${g.our != null ? (g.home ? `<b>${g.their}</b><em>:</em><b class="our">${g.our}</b>` : `<b class="our">${g.our}</b><em>:</em><b>${g.their}</b>`) : `<em class="vs">${g.result ? RES_TXT[g.result] : g.status === 'canceled' ? '☂' : '?'}</em>`}</div>
       <div class="team ${g.home ? 'us' : ''}"><i>${g.home ? '키움' : esc(g.opp)}</i><small>홈</small></div>
     </div>
-    <div style="text-align:center;margin-top:8px">${g.src ? `<span class="tag ${g.src}">${g.src === 'auto' ? '✓ KBO 자동 기록' : '직접 입력'}</span>` : `<span class="small muted">${statusLabel}</span>`}</div>
-    ${g.movedTo ? `<div class="info" style="margin-top:12px">☔ 우천취소 → <b>${fmtDate(g.movedTo)}</b> 순연 경기</div>` : ''}
-    ${g.from ? `<div class="info" style="margin-top:12px">${g.from.startsWith('tbd|') ? '미편성 경기 날짜 지정' : `☔ ${fmtDate(g.from.split('|')[0])} 우천취소 경기의 순연 경기`}</div>` : ''}
+    <div style="text-align:center;margin-top:8px">${g.src === 'auto' ? '<span class="tag auto">✓ KBO 자동 기록</span>'
+      : g.src === 'manual' ? '<span class="tag manual">직접 입력</span>'
+      : g.status === 'canceled' ? `<span class="tag">${g.auto ? 'KBO 발표 · ' : ''}${esc(g.auto?.reason || '우천취소')}</span>`
+      : '<span class="small muted">아직 자동 결과가 없어요</span>'}</div>` : '';
 
-    <div class="sec"><span class="lbl">직관한 사람</span>
-      <div class="seg att">${MEMBERS.map(m => `<button data-att="${esc(m)}" class="${g.attend.includes(m) ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
-    </div>
+  const famLbl = upcoming ? '함께 가는 가족' : '직관한 가족';
+  const nAtt = g.attend.length;
+  const fam = `
+    <div class="sec"><div class="row between"><span class="lbl" style="margin:0">${famLbl}</span><span class="small muted">${nAtt ? `${nAtt}명 ${upcoming ? '직관 예정' : '직관'}` : upcoming ? '아직 아무도 없어요' : ''}</span></div>
+      <div class="seg att" style="margin-top:8px">${MEMBERS.map(m => { const on = g.attend.includes(m);
+        return `<button data-att="${esc(m)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${av(m)}${esc(m)}<small class="st">${on ? (upcoming ? '갈래요 ✓' : '직관 ✓') : (upcoming ? '미정' : '안 감')}</small></button>`; }).join('')}</div>
+    </div>`;
 
-    ${g.date ? `
-    <div class="sec"><span class="lbl">경기 결과 ${autoInfo ? `<span class="tag auto">${esc(autoInfo)}</span>` : ''}</span>
+  const editor = showEditor ? `
+    <div class="sec editor">
+      <span class="lbl">${needsResult ? '결과 직접 입력' : '결과 직접 수정'}</span>
+      ${needsResult ? '<p class="small muted" style="margin:-2px 0 8px">자동 결과가 아직 없어요. 급하면 직접 넣고, 나중에 자동 결과가 오면 직접 넣은 값이 우선이에요.</p>' : ''}
       <div class="seg">
-        ${['W', 'L', 'D'].map(r => `<button data-res="${r}" class="${r} ${g.result === r && g.src === 'manual' ? 'on' : g.result === r ? 'on' : ''}">${RES_TXT[r]}</button>`).join('')}
+        ${['W', 'L', 'D'].map(r => `<button data-res="${r}" class="${r} ${g.result === r ? 'on' : ''}">${RES_TXT[r]}</button>`).join('')}
         <button data-res="R" class="R ${g.status === 'canceled' ? 'on' : ''}">우천취소</button>
       </div>
-    </div>
-    <div class="sec"><span class="lbl">점수 (선택)</span>
-      <div class="score">
-        <span>키움</span><input id="our" type="number" inputmode="numeric" min="0" value="${g.our ?? ''}">
-        <span>:</span><input id="their" type="number" inputmode="numeric" min="0" value="${g.their ?? ''}"><span>${esc(g.opp)}</span>
+      <div class="score" style="margin-top:10px">
+        <span>키움</span><input id="our" type="number" inputmode="numeric" min="0" value="${g.our ?? ''}" aria-label="키움 점수">
+        <span>:</span><input id="their" type="number" inputmode="numeric" min="0" value="${g.their ?? ''}" aria-label="${esc(g.opp)} 점수"><span>${esc(g.opp)}</span>
       </div>
-      <div style="height:8px"></div>
-      <button class="btn line sm" id="saveScore">점수 저장</button>
-      ${(u.result || u.status || u.our != null) ? `<button class="btn line sm" id="resetRes">↺ ${g.auto ? '자동 결과로 되돌리기' : '결과 지우기'}</button>` : ''}
-    </div>` : ''}
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <button class="btn line sm" id="saveScore">점수 저장</button>
+        ${manualRes ? `<button class="btn line sm" id="resetRes">↺ ${g.auto ? '자동 결과로 되돌리기' : '결과 지우기'}</button>` : ''}
+      </div>
+    </div>` : '';
 
-    ${(g.status === 'canceled' && !g.movedTo) || !g.date ? `
-    <div class="sec"><span class="lbl">${g.date ? '순연 경기 날짜 지정' : '경기 날짜 지정'}</span>
-      <div class="row"><input id="newDate" class="field grow" type="date" min="${SEASON}-03-01" max="${SEASON}-10-31">
+  const fixLink = !upcoming && g.date && !showEditor
+    ? `<div style="text-align:center;margin-top:14px"><button class="text-link" id="editRes">결과가 틀렸나요? 직접 수정</button>${manualRes ? ` · <button class="text-link" id="resetRes">↺ ${g.auto ? '자동 결과로 되돌리기' : '결과 지우기'}</button>` : ''}</div>` : '';
+
+  const dateSet = (g.status === 'canceled' && !g.movedTo) || !g.date ? `
+    <div class="sec"><span class="lbl">${g.date ? '순연 경기 날짜' : '경기 날짜 지정'}</span>
+      <p class="small muted" style="margin:-2px 0 8px">KBO가 발표하면 자동으로 일정에 들어가요. 미리 알면 직접 넣어도 돼요.</p>
+      <div class="row"><input id="newDate" class="field grow" type="date" min="${SEASON}-03-01" max="${SEASON}-10-31" aria-label="날짜">
       <button class="btn sm" id="setDate">추가</button></div>
-      <p class="small muted">자동 업데이트가 켜져 있으면 KBO 발표 후 자동으로 추가돼요.</p>
-    </div>` : ''}
-    ${g.extra === 'manual' ? `<div class="sec"><button class="btn line" id="delExtra">이 추가 경기 삭제</button></div>` : ''}
+    </div>` : '';
 
+  sheet.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(g.opp)} 경기">
+    <div class="grab"></div>
+    ${head}
+    ${goBtn}
+    ${board}
+    ${g.movedTo ? `<div class="info" style="margin-top:12px">☂ 우천취소 → <b>${fmtDate(g.movedTo)}</b> 순연 경기</div>` : ''}
+    ${g.from ? `<div class="info" style="margin-top:12px">${g.from.startsWith('tbd|') ? '미편성 경기 · 날짜 지정됨' : `☂ ${fmtDate(g.from.split('|')[0])} 우천취소 경기의 순연 경기`}</div>` : ''}
+    ${fam}
+    ${editor}
+    ${dateSet}
+    ${g.extra === 'manual' ? `<div class="sec"><button class="btn line" id="delExtra">이 추가 경기 삭제</button></div>` : ''}
     <div class="sec"><span class="lbl">메모</span>
       <textarea id="memo" class="field" rows="2" placeholder="좌석, 함께 간 사람, 그날의 MVP…">${esc(g.memo)}</textarea>
     </div>
+    ${fixLink}
     <div class="sec"><button class="btn" id="closeSheet">닫기</button></div>
   </div>`;
   if (keep) {
@@ -400,6 +450,11 @@ function sheetClick(e) {
   if (e.target.id === 'sheet') return saveMemoAndClose(g);
   if (!b) return;
   if (b.id === 'closeSheet') return saveMemoAndClose(g);
+  if (b.dataset.go) {
+    const on = !g.attend.includes(S.me);
+    return save({ g: { [k]: { attend: { [S.me]: on ? true : null } } } }, on ? `${S.me} 직관 확정 ✓` : `${S.me} 직관 취소`);
+  }
+  if (b.id === 'editRes') { S.editRes = true; return renderSheet(); }
   if (b.dataset.att) {
     const m = b.dataset.att, on = !g.attend.includes(m);
     return save({ g: { [k]: { attend: { [m]: on ? true : null } } } }, on ? `${m} 직관 ✓` : `${m} 직관 취소`);
@@ -418,7 +473,7 @@ function sheetClick(e) {
     const o = +our, th = +their;
     return save({ g: { [k]: { our: o, their: th, result: o > th ? 'W' : o < th ? 'L' : 'D', status: 'final' } } }, '저장했어요');
   }
-  if (b.id === 'resetRes') return save({ g: { [k]: { result: null, status: null, our: null, their: null } } }, '되돌렸어요');
+  if (b.id === 'resetRes') { S.editRes = false; return save({ g: { [k]: { result: null, status: null, our: null, their: null } } }, '되돌렸어요'); }
   if (b.id === 'setDate') {
     const d = $('#newDate').value;
     if (!d) return toast('날짜를 골라주세요');
