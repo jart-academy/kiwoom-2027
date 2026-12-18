@@ -149,9 +149,10 @@ function render() {
   const stale = staleText();
   $('#syncBar').classList.toggle('warn', !!stale);
   if (stale) $('#syncBar').textContent = '⚠️ ' + stale;
+  if (store.status === 'login') return renderLogin();
+  if (store.status === 'connecting' && !store.data.members) return $('#view').innerHTML = `<div class="card"><div class="empty">${mEmpty('sd3')}가족 기록을 불러오는 중이에요…</div></div>`;
   if (S.joining) return renderJoin();
   if (!S.me || !memberIds().includes(S.me)) return renderWho();
-  if (store.status === 'login') return renderLogin();
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
   else if (S.openPlayer) renderPlayerSheet();
