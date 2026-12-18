@@ -321,6 +321,10 @@ function listItem(g) {
 }
 
 /* ---------------- 경기 상세 시트 ---------------- */
+// 스코어보드 팀 칸: opp가 null이면 키움
+const teamTile = (opp, side) => opp
+  ? `<div class="team"><i class="logo">${logoOf(opp, 'bd-logo') || esc(opp)}</i><small>${esc(opp)} · ${side}</small></div>`
+  : `<div class="team us"><i class="logo"><img class="bd-logo" src="icons/emblem.png" alt=""></i><small>키움 · ${side}</small></div>`;
 function openSheet(key) { S.openKey = key; S.editRes = false; renderSheet(); }
 function closeSheet() { S.openKey = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; s.dataset.key = ''; }
 
@@ -355,7 +359,7 @@ function renderSheet() {
       <div>
         <div class="small muted">${g.date ? fmtDate(g.date) : '날짜 미정 (미편성)'}${g.time ? ' ' + esc(g.time) : ''} · ${esc(g.venue)}</div>
         <div class="row" style="gap:8px;margin-top:4px">
-          <h3 class="sheet-title"><span>${g.home ? 'vs' : '@'}</span>${esc(g.opp)}</h3>
+          ${logoOf(g.opp, 'tlogo sh-logo')}<h3 class="sheet-title"><span>${g.home ? 'vs' : '@'}</span>${esc(g.opp)}</h3>
           <span class="ha ${g.home ? 'H' : 'A'}">${g.home ? '고척 홈' : '원정'}</span>
         </div>
       </div>
@@ -380,9 +384,9 @@ function renderSheet() {
   const board = !upcoming && g.date ? `
     <div class="board ${g.result ? 'res-' + g.result : ''}">
       ${g.result ? `<div class="ribbon foil">${{ W: 'WIN', L: 'LOSE', D: 'DRAW' }[g.result]}</div>` : g.status === 'canceled' ? '<div class="ribbon rain">우천취소</div>' : ''}
-      <div class="team ${g.home ? '' : 'us'}"><i>${g.home ? esc(g.opp) : '키움'}</i><small>원정</small></div>
+      ${teamTile(g.home ? g.opp : null, '원정')}
       <div class="score num">${g.our != null ? (g.home ? `<b>${g.their}</b><em>:</em><b class="our">${g.our}</b>` : `<b class="our">${g.our}</b><em>:</em><b>${g.their}</b>`) : `<em class="vs">${g.result ? RES_TXT[g.result] : g.status === 'canceled' ? '☂' : '?'}</em>`}</div>
-      <div class="team ${g.home ? 'us' : ''}"><i>${g.home ? '키움' : esc(g.opp)}</i><small>홈</small></div>
+      ${teamTile(g.home ? null : g.opp, '홈')}
     </div>
     <div style="text-align:center;margin-top:8px">${g.src === 'auto' ? '<span class="tag auto">✓ KBO 자동 기록</span>'
       : g.src === 'manual' ? '<span class="tag manual">직접 입력</span>'

@@ -212,6 +212,17 @@ async function updatePlayers() {
   });
   const pitchers = p1.map(r => ({ id: r.id, no: NO.get(r.id) || '', name: r['선수명'], G: int(r.G), ERA: r.ERA || '-', IP: r.IP || '0',
     W: int(r.W), L: int(r.L), SV: int(r.SV), H: int(r.HLD), K: int(r.SO), WHIP: r.WHIP || '-' }));
+  // 지금 명단에 없는 선수(방출·은퇴 등)는 선수 개인 페이지에서 등번호를 가져온다
+  const prev = JSON.parse(await readFile(out('players.json'), 'utf8').catch(() => '{}'));
+  const prevNo = new Map([...(prev?.hitters || []), ...(prev?.pitchers || [])].filter(p => p.no).map(p => [p.id, p.no]));
+  for (const [list, kind] of [[hitters, 'Hitter'], [pitchers, 'Pitcher']]) {
+    for (const p of list.filter(x => !x.no)) {
+      try {
+        const html = await fetch(`${BASE}/Record/Player/${kind}Detail/Basic.aspx?playerId=${p.id}`).then(r => r.text());
+        p.no = html.match(/lblBackNo">No\.(\d+)/)?.[1] || prevNo.get(p.id) || '';
+      } catch { p.no = prevNo.get(p.id) || ''; }
+    }
+  }
   if (!hitters.length && !pitchers.length) throw new Error('선수 기록이 비어 있음');
   const data = { season, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', hitters, pitchers };
   await save('players.json', data, ['hitters', 'pitchers']);

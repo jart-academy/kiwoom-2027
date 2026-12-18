@@ -347,3 +347,11 @@ tr.me td:first-child { border-radius: 10px 0 0 10px; } tr.me td:last-child { bor
 [data-theme="dark"] .li-logo { width: 28px; height: 28px; background: #fff; border-radius: 50%; padding: 2.5px; filter: none; box-shadow: inset 0 0 0 1px rgba(243,214,143,.8); }
 .gi.canceled .li-logo { opacity: .45; filter: grayscale(1); }
 .list .ha { min-width: 38px; text-align: center; }
+/* 경기 상세: 상대팀 엠블럼 */
+.sh-logo { width: 42px; height: 40px; flex: none; }
+[data-theme="dark"] .sh-logo { width: 40px; height: 40px; background: #fff; border-radius: 50%; padding: 4px; filter: none; box-shadow: inset 0 0 0 1px rgba(243,214,143,.8); }
+.board .team i.logo { width: 66px; height: 66px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 8px 16px rgba(0,0,0,.35), 0 0 0 1.5px rgba(243,214,143,.55); }
+.board .team.us i.logo { background: #fff; box-shadow: 0 8px 16px rgba(0,0,0,.4), 0 0 0 2.5px rgba(243,214,143,.95); }
+.bd-logo { width: 50px; height: 50px; object-fit: contain; }
+.board .team.us .bd-logo { width: 54px; height: 54px; }
+.board .team.us small { color: #f3d68f; font-weight: 700; }
