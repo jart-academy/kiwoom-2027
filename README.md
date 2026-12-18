@@ -25,7 +25,7 @@
 
 1. https://console.firebase.google.com → **프로젝트 추가** (이름 자유, Google 애널리틱스는 꺼도 됨)
 2. **Authentication** → 시작하기 → **이메일/비밀번호** 사용 설정
-   → **Users** 탭 → 사용자 추가: 이메일 `family@heroes2027.app`, 비밀번호는 가족끼리 정한 것
+   (계정은 만들 필요 없어요. 앱에서 처음 로그인하는 사람이 입력한 비밀번호가 가족 비밀번호가 됩니다)
 3. **Firestore Database** → 데이터베이스 만들기 (위치 `asia-northeast3 (서울)`, 프로덕션 모드)
    → **규칙** 탭에 `firestore.rules` 내용을 붙여넣고 게시
 4. ⚙️ 프로젝트 설정 → 내 앱 → **웹 앱 추가(</>)** → 나오는 `firebaseConfig` 값을 `config.js`의 `FIREBASE_CONFIG`에 넣기

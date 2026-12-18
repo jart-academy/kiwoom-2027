@@ -51,8 +51,16 @@ export class Store {
     });
   }
 
+  // 처음 로그인하는 사람이 입력한 비밀번호가 가족 비밀번호가 됩니다
   async login(password) {
-    await this.fb.auth.signInWithEmailAndPassword(this.auth, FAMILY_EMAIL, password);
+    const a = this.fb.auth;
+    try {
+      await a.signInWithEmailAndPassword(this.auth, FAMILY_EMAIL, password);
+    } catch (e) {
+      if (!['auth/invalid-credential', 'auth/user-not-found', 'auth/invalid-login-credentials'].includes(e.code)) throw e;
+      try { await a.createUserWithEmailAndPassword(this.auth, FAMILY_EMAIL, password); return 'created'; }
+      catch (e2) { throw e2.code === 'auth/email-already-in-use' ? e : e2; }
+    }
   }
   async logout() { await this.fb.auth.signOut(this.auth); }
 

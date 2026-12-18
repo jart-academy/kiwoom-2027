@@ -162,7 +162,8 @@ function renderLogin() {
   $('#view').innerHTML = `
     <div class="card">
       <h2>가족 로그인</h2>
-      <p class="muted small">가족 공용 비밀번호를 입력하면 셋이 같은 기록을 함께 봅니다. 한 번만 입력하면 돼요.</p>
+      <p class="muted small">가족 공용 비밀번호를 입력하면 셋이 같은 기록을 함께 봅니다. 한 번만 입력하면 돼요.<br>
+      <b>처음 로그인하는 사람</b>이 입력한 비밀번호가 가족 비밀번호가 돼요 (6자 이상).</p>
       <form id="loginForm">
         <input class="field" type="password" id="pw" placeholder="가족 비밀번호" autocomplete="current-password" required>
         <div style="height:10px"></div>
@@ -172,8 +173,12 @@ function renderLogin() {
     </div>`;
   $('#loginForm').onsubmit = async e => {
     e.preventDefault();
-    try { await store.login($('#pw').value); }
-    catch (err) { $('#loginErr').textContent = '비밀번호가 맞지 않아요 (' + err.code + ')'; }
+    try { if (await store.login($('#pw').value) === 'created') toast('가족 비밀번호를 만들었어요. 다른 가족에게 알려주세요!'); }
+    catch (err) {
+      const msg = { 'auth/invalid-credential': '비밀번호가 맞지 않아요', 'auth/weak-password': '비밀번호는 6자 이상이어야 해요',
+        'auth/operation-not-allowed': 'Firebase에서 이메일/비밀번호 로그인이 아직 꺼져 있어요', 'auth/network-request-failed': '인터넷 연결을 확인해 주세요' }[err.code];
+      $('#loginErr').textContent = msg || '로그인 실패 (' + err.code + ')';
+    }
   };
 }
 
