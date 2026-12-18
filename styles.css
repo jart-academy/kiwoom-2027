@@ -684,3 +684,11 @@ button.medal-card:active { transform: scale(.97); }
 .pcard.top1 { position: relative; overflow: visible; }
 .pcard .top1-m { position: absolute; right: 8px; top: -26px; height: 64px; width: auto; filter: drop-shadow(0 4px 6px rgba(86,16,48,.25)); z-index: 1; }
 .pcard.top1 .medal { margin-right: 44px; }
+/* 결산 카드 */
+.recap-card { position: relative; }
+.recap-card .recap-m { height: 54px; width: auto; margin: -18px -4px -10px 0; }
+.recap-view { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 20px; background: rgba(30,4,16,.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: pfade .2s ease-out; }
+.recap-box { width: min(360px, 100%); color: #fff; }
+.recap-box img { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 20px 40px rgba(0,0,0,.45); animation: pop .35s cubic-bezier(.2,1.5,.4,1) both; -webkit-touch-callout: default; }
+.recap-box .btnrow { margin-top: 14px; }
+.recap-box .linkbtn { color: #f3d68f; }

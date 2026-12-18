@@ -2,6 +2,7 @@ import { SEASON, ALLSTAR_BREAK, AWAY_VENUE } from './schedule.js';
 import { MEMBERS, MEMBER_COLOR, FIREBASE_CONFIG } from './config.js';
 import { buildGames, record } from './games.js';
 import { Store } from './store.js';
+import { recapData, drawRecap } from './recap.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -543,6 +544,46 @@ function ticketLine(g) {
   const txt = open > t ? `예매 오픈 <b>${lbl}</b> · ${g.attend.length ? '그날 오전 9시에 알림' : '직관 체크하면 9시에 알림'}` : open === t ? `<b>오늘 오전 11시 예매 오픈!</b>` : `예매 오픈됨 (${lbl})`;
   return `<div class="vs-line small tkt-line"><span class="lbl">🎟️ 예매</span><span>${txt}</span></div>`;
 }
+// ── 직관 결산 카드 (이미지로 저장·공유) ──
+function recapCard() {
+  const months = [...new Set(S.games.filter(g => g.date && g.result).map(g => +g.date.slice(5, 7)))].sort((a, b) => a - b);
+  const sel = S.recapSel ?? 'season';
+  const any = S.games.some(g => g.result && g.attend.length);
+  return `<div class="card recap-card"><div class="row between"><h2 style="margin:0">결산 카드</h2>${mImg('sd3', 'recap-m')}</div>
+    <p class="small muted" style="margin:6px 0 10px">우리 가족 직관 기록을 예쁜 카드 이미지로 만들어 저장하거나 카톡으로 보낼 수 있어요.</p>
+    <div class="filters">${['season', ...months].map(k => `<button data-recap="${k}" class="${String(sel) === String(k) ? 'on' : ''}">${k === 'season' ? '시즌 전체' : k + '월'}</button>`).join('')}</div>
+    <button class="btn" id="recapMake" style="margin-top:10px" ${any ? '' : 'disabled'}>🎴 결산 카드 만들기</button>
+    ${any ? '' : '<p class="small muted" style="margin:8px 0 0">경기 결과가 나온 직관이 생기면 만들 수 있어요.</p>'}</div>`;
+}
+async function openRecap() {
+  const k = S.recapSel ?? 'season';
+  const month = k === 'season' ? null : +k;
+  const btn = $('#recapMake'); if (btn) { btn.disabled = true; btn.textContent = '만드는 중…'; }
+  try {
+    const cv = await drawRecap(recapData({ games: S.games, members: members(), month, season: SEASON }));
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const name = `키움직관결산-${SEASON}${month ? '-' + month + '월' : ''}.png`;
+    const url = URL.createObjectURL(blob);
+    document.querySelector('.recap-view')?.remove();
+    const el = document.createElement('div');
+    el.className = 'recap-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '결산 카드');
+    el.innerHTML = `<div class="recap-box"><img src="${url}" alt="${month ? month + '월' : '시즌'} 직관 결산 카드">
+      <div class="btnrow"><button class="btn" data-rc="share">💬 공유하기</button><button class="btn line" data-rc="save">저장</button></div>
+      <button class="linkbtn" data-rc="close">닫기</button>
+      <p class="small" style="margin:4px 0 0;opacity:.8;text-align:center">공유가 안 되면 이미지를 길게 눌러 저장하세요</p></div>`;
+    el.onclick = async e => {
+      const a = e.target.closest('[data-rc]')?.dataset.rc;
+      if (!a && e.target !== el) return;
+      if (!a || a === 'close') { el.remove(); URL.revokeObjectURL(url); return; }
+      if (a === 'save') { const l = document.createElement('a'); l.href = url; l.download = name; l.click(); return; }
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: '우리 가족 직관 결산' }); } catch {} }
+      else { const l = document.createElement('a'); l.href = url; l.download = name; l.click(); toast('공유를 지원하지 않아 이미지로 저장했어요'); }
+    };
+    document.body.appendChild(el);
+  } catch (e) { toast('카드 만들기 실패: ' + e.message); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '🎴 결산 카드 만들기'; } }
+}
 function listItem(g) {
   let res = '';
   if (g.result) res = `<span class="res ${g.result}">${RES_TXT[g.result]}</span>`;
@@ -861,7 +902,8 @@ function renderStats() {
       <h2>직관 경기</h2>
       <div class="filters">${['all', ...memberIds()].map(x => `<button data-sf="${esc(x)}" class="${f === x ? 'on' : ''}">${x === 'all' ? '전체' : esc(nameOf(x))}</button>`).join('')}</div>
       <div class="list">${shown.map(listItem).join('') || '<div class="empty">' + mEmpty('sd2') + '아직 직관 기록이 없어요.<br>일정에서 경기를 눌러 직관 체크!</div>'}</div>
-    </div>`;
+    </div>
+    ${recapCard()}`;
 }
 
 /* ---------------- 순위 ---------------- */
@@ -1231,6 +1273,8 @@ document.addEventListener('click', async e => {
   if (b.dataset.mascot) { prefs.mascot = b.dataset.mascot === 'on'; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.themeSet) { prefs.theme = b.dataset.themeSet; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
+  if (b.dataset.recap) { S.recapSel = b.dataset.recap; return render(); }
+  if (b.id === 'recapMake') return openRecap();
   if (b.dataset.ptab) { S.pTab = b.dataset.ptab; S.pSort = null; return render(); }
   if (b.dataset.psort) { S.pSort = b.dataset.psort; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
