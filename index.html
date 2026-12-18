@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>히어로즈 2027 직관 노트</title>
+<meta name="theme-color" content="#5a1630">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="히어로즈 직관">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div>
+      <div class="eyebrow">2027 KBO 정규시즌</div>
+      <h1>키움 히어로즈 <span>직관 노트</span></h1>
+    </div>
+    <button id="meBtn" class="me-chip" aria-label="사용자 변경"></button>
+  </div>
+  <div id="syncBar" class="sync"></div>
+</header>
+<main id="view"></main>
+<nav class="tabs" id="tabs">
+  <button data-tab="schedule"><span class="ti">📅</span>일정</button>
+  <button data-tab="stats"><span class="ti">🏟️</span>직관</button>
+  <button data-tab="standings"><span class="ti">🏆</span>순위</button>
+  <button data-tab="settings"><span class="ti">⚙️</span>설정</button>
+</nav>
+<div id="sheet" class="sheet-wrap" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

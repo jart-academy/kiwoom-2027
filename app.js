@@ -1,0 +1,462 @@
+import { SEASON, ALLSTAR_BREAK, AWAY_VENUE } from './schedule.js';
+import { MEMBERS, FIREBASE_CONFIG } from './config.js';
+import { buildGames, record } from './games.js';
+import { Store } from './store.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MONTHS = [3, 4, 5, 6, 7, 8];
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const RES_TXT = { W: '승', L: '패', D: '무' };
+
+const S = {
+  tab: localStorage.getItem('tab') || 'schedule',
+  me: localStorage.getItem('me'),
+  month: null,
+  auto: null, standings: null,
+  games: [],
+  statFilter: 'all',
+};
+
+function todayStr() {
+  const d = new Date(Date.now() + 9 * 3600e3); // KST
+  return d.toISOString().slice(0, 10);
+}
+const fmtDate = (d, withDow = true) => {
+  if (!d) return '날짜 미정';
+  const [, m, dd] = d.split('-').map(Number);
+  const w = new Date(d + 'T00:00:00').getDay();
+  return `${m}/${dd}${withDow ? ` (${DOW[w]})` : ''}`;
+};
+const daysUntil = d => Math.round((new Date(d + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 864e5);
+
+const store = new Store(() => { recompute(); render(); });
+
+function recompute() {
+  S.games = buildGames(S.auto, store.data);
+}
+
+async function loadJSON(path) {
+  try {
+    const r = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+async function loadAuto() {
+  const [a, s] = await Promise.all([loadJSON('data/results.json'), loadJSON('data/standings.json')]);
+  S.auto = a; S.standings = s;
+  recompute(); render();
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 1800);
+}
+
+/* ---------------- 공통 렌더 ---------------- */
+function render() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('#meBtn').innerHTML = S.me ? `${esc(S.me)} ▾` : '누구세요? ▾';
+  $('#syncBar').textContent = syncText();
+  if (!S.me) return renderWho();
+  if (store.status === 'login') return renderLogin();
+  ({ schedule: renderSchedule, stats: renderStats, standings: renderStandings, settings: renderSettings })[S.tab]();
+  if (S.openKey) renderSheet();
+}
+
+function syncText() {
+  const st = store.status;
+  const up = S.auto?.updatedAt ? ` · 경기결과 ${new Date(S.auto.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 업데이트` : '';
+  if (st === 'local') return '📱 이 기기에만 저장 중' + up;
+  if (st === 'synced') return '☁️ 가족 공유 동기화됨' + up;
+  if (st === 'offline') return '📴 오프라인 — 연결되면 자동 동기화' + up;
+  if (st === 'connecting') return '연결 중…';
+  if (st === 'login') return '로그인이 필요해요';
+  return '⚠️ 동기화 오류 (' + st.replace('error:', '') + ')';
+}
+
+const av = (m, cls = 'av') => `<span class="${cls} m${MEMBERS.indexOf(m)}">${esc(m[0])}</span>`;
+
+/* ---------------- 처음: 사용자 선택 ---------------- */
+function renderWho() {
+  $('#view').innerHTML = `
+    <div class="card">
+      <h2>누가 사용하나요?</h2>
+      <p class="muted small" style="margin-top:-4px">이 기기를 쓰는 사람을 골라주세요. 나중에 오른쪽 위에서 바꿀 수 있어요.</p>
+      <div class="who">${MEMBERS.map(m => `<button data-me="${esc(m)}" class="${S.me === m ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
+    </div>`;
+}
+
+function renderLogin() {
+  $('#view').innerHTML = `
+    <div class="card">
+      <h2>가족 로그인</h2>
+      <p class="muted small">가족 공용 비밀번호를 입력하면 셋이 같은 기록을 함께 봅니다. 한 번만 입력하면 돼요.</p>
+      <form id="loginForm">
+        <input class="field" type="password" id="pw" placeholder="가족 비밀번호" autocomplete="current-password" required>
+        <div style="height:10px"></div>
+        <button class="btn">로그인</button>
+        <p id="loginErr" class="small" style="color:var(--lose)"></p>
+      </form>
+    </div>`;
+  $('#loginForm').onsubmit = async e => {
+    e.preventDefault();
+    try { await store.login($('#pw').value); }
+    catch (err) { $('#loginErr').textContent = '비밀번호가 맞지 않아요 (' + err.code + ')'; }
+  };
+}
+
+/* ---------------- 일정 ---------------- */
+function defaultMonth() {
+  const t = todayStr();
+  if (t < `${SEASON}-03-01`) return 3;
+  const m = +t.slice(5, 7);
+  return MONTHS.includes(m) ? m : (t.slice(0, 4) > SEASON || m > 8 ? 8 : 3);
+}
+
+function renderSchedule() {
+  if (S.month == null) S.month = defaultMonth();
+  const t = todayStr();
+  const dated = S.games.filter(g => g.date);
+  const rec = record(S.games);
+  const next = dated.find(g => g.date >= t && g.status !== 'canceled' && g.status !== 'final');
+  const myRec = record(S.games.filter(g => g.attend.includes(S.me)));
+  const tbd = S.games.filter(g => !g.date);
+
+  let html = `
+  <div class="summary">
+    <div class="card">
+      <div class="muted small">다음 경기</div>
+      ${next ? `<div class="next-opp" style="margin-top:4px">${next.home ? 'vs' : '@'} ${esc(next.opp)}</div>
+        <div class="small muted">${fmtDate(next.date)} · ${esc(next.venue)}</div>
+        <div style="margin-top:6px"><span class="dday">${daysUntil(next.date) === 0 ? 'TODAY' : 'D-' + daysUntil(next.date)}</span></div>`
+        : '<div class="next-opp" style="margin-top:4px">시즌 종료</div>'}
+    </div>
+    <div class="card">
+      <div class="muted small">팀 성적</div>
+      <div class="big" style="margin-top:4px">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div>
+      <div class="small muted">${S.me} 직관 ${myRec.n ? `${myRec.W}승 ${myRec.L}패${myRec.D ? ` ${myRec.D}무` : ''}` : '아직 없음'}</div>
+    </div>
+  </div>
+  <div class="months" style="margin-top:12px">
+    ${MONTHS.map(m => `<button data-month="${m}" class="${S.month === m ? 'on' : ''}">${m}월</button>`).join('')}
+    <button data-month="0" class="${S.month === 0 ? 'on' : ''}">미편성 ${tbd.length}</button>
+  </div>`;
+
+  if (S.month === 0) {
+    html += `<div class="card"><h2>미편성 경기 <span class="muted small">(날짜 추후 확정)</span></h2>
+      <p class="small muted" style="margin-top:-4px">KBO가 날짜를 발표하면 자동으로 일정에 들어가요. 직접 날짜를 지정할 수도 있어요.</p>
+      <div class="list">${tbd.map(listItem).join('') || '<div class="empty">모든 경기의 날짜가 정해졌어요</div>'}</div></div>`;
+    $('#view').innerHTML = html;
+    return;
+  }
+
+  const m = S.month;
+  const mm = String(m).padStart(2, '0');
+  const monthGames = dated.filter(g => g.date.slice(5, 7) === mm);
+  const byDate = {};
+  for (const g of monthGames) (byDate[g.date] ||= []).push(g);
+  const mr = record(monthGames);
+  const first = new Date(`${SEASON}-${mm}-01T00:00:00`).getDay();
+  const days = new Date(SEASON, m, 0).getDate();
+
+  let cells = DOW.map((d, i) => `<div class="dow ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${d}</div>`).join('');
+  for (let i = 0; i < first; i++) cells += '<div class="cell blank"></div>';
+  for (let d = 1; d <= days; d++) {
+    const ds = `${SEASON}-${mm}-${String(d).padStart(2, '0')}`;
+    const w = (first + d - 1) % 7;
+    const cls = [w === 0 ? 'sun' : w === 6 ? 'sat' : '', ds === t ? 'today' : '', ds < t ? 'past' : ''];
+    const gs = byDate[ds];
+    if (!gs) {
+      let note = '';
+      if (ds >= ALLSTAR_BREAK[0] && ds <= ALLSTAR_BREAK[1]) note = '올스타<br>휴식기';
+      else if (ds === `${SEASON}-03-19`) note = '개막<br>D-1';
+      cells += `<div class="cell ${cls.join(' ')}"><span class="d">${d}</span><span class="note">${note}</span></div>`;
+      continue;
+    }
+    const g = gs[0];
+    cls.push('game', g.home ? 'home' : 'away');
+    if (g.status === 'canceled') cls.push('canceled');
+    let badge = '';
+    if (g.result) badge = `<span class="badge ${g.result}">${RES_TXT[g.result]}</span>`;
+    else if (g.status === 'canceled') badge = `<span class="badge R">☔</span>`;
+    else if (ds < t) badge = `<span class="badge Q">?</span>`;
+    const att = [...new Set(gs.flatMap(x => x.attend))];
+    cells += `<button class="cell ${cls.join(' ')}" data-key="${esc(g.key)}">
+      <span class="d">${d}${gs.length > 1 ? ' DH' : ''}</span>${badge}
+      <span class="opp">${esc(g.opp)}</span><span class="ven">${esc(g.venue)}</span>
+      <span class="dots">${att.map(a => `<i class="dot m${MEMBERS.indexOf(a)}"></i>`).join('')}</span>
+    </button>`;
+  }
+
+  html += `
+  <div class="card">
+    <div class="mhead"><b>${m}월</b><span class="small muted">${monthGames.length}경기 · 홈 ${monthGames.filter(g => g.home).length} · 원정 ${monthGames.filter(g => !g.home).length}${mr.n ? ` · ${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}` : ''}</span></div>
+    <div class="cal">${cells}</div>
+    <div class="legend">
+      <span><i style="background:var(--b)"></i>홈(고척)</span>
+      <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
+      ${MEMBERS.map((x, i) => `<span><i class="m${i}" style="border-radius:50%"></i>${esc(x)}</span>`).join('')}
+      <span>☔ 우천취소</span>
+    </div>
+  </div>
+  <div class="card"><h2>${m}월 경기 목록</h2><div class="list">${monthGames.map(listItem).join('')}</div></div>`;
+  $('#view').innerHTML = html;
+}
+
+function listItem(g) {
+  let res = '';
+  if (g.result) res = `<span class="res ${g.result}">${RES_TXT[g.result]}</span>`;
+  else if (g.status === 'canceled') res = `<span class="res R">☔</span>`;
+  const score = g.our != null ? `${g.our}:${g.their}` : '';
+  return `<button class="gi" data-key="${esc(g.key)}">
+    <span class="small muted" style="width:62px;flex:none">${fmtDate(g.date)}</span>
+    <span class="ha ${g.home ? 'H' : 'A'}">${g.home ? '홈' : '원정'}</span>
+    <span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.movedTo ? ` → ${fmtDate(g.movedTo, false)} 순연` : ''}${g.from ? ' · 순연/추가' : ''}</span></span>
+    <span class="dots">${g.attend.map(a => `<i class="dot m${MEMBERS.indexOf(a)}"></i>`).join('')}</span>
+    <span class="small" style="min-width:34px;text-align:right">${score}</span>${res}
+  </button>`;
+}
+
+/* ---------------- 경기 상세 시트 ---------------- */
+function openSheet(key) { S.openKey = key; renderSheet(); }
+function closeSheet() { S.openKey = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; s.dataset.key = ''; }
+
+function renderSheet() {
+  const g = S.games.find(x => x.key === S.openKey);
+  if (!g) return closeSheet();
+  const u = g.manual || {};
+  const t = todayStr();
+  const statusLabel = g.result ? `${RES_TXT[g.result]}${g.our != null ? ` ${g.our}:${g.their}` : ''}`
+    : g.status === 'canceled' ? '우천취소' : g.date && g.date < t ? '결과 미입력' : '경기 전';
+  const autoInfo = g.auto ? (g.auto.status === 'final' ? `자동: ${g.auto.our}:${g.auto.their}` : g.auto.status === 'canceled' ? `자동: 취소${g.auto.reason ? ` (${g.auto.reason})` : ''}` : '') : '';
+  const sheet = $('#sheet');
+  const keep = sheet.dataset.key === g.key
+    ? Object.fromEntries(['memo', 'our', 'their', 'newDate'].map(id => [id, $('#' + id)?.value])) : null;
+  const scroll = sheet.firstElementChild?.scrollTop || 0;
+  sheet.dataset.key = g.key;
+  sheet.hidden = false;
+  sheet.innerHTML = `<div class="sheet" role="dialog">
+    <div class="grab"></div>
+    <div class="row between">
+      <div>
+        <div class="small muted">${g.date ? fmtDate(g.date) : '미편성'}${g.time ? ' ' + esc(g.time) : ''} · ${g.home ? '홈' : '원정'} · ${esc(g.venue)}</div>
+        <h3>${g.home ? '키움 vs ' : '키움 @ '}${esc(g.opp)}</h3>
+      </div>
+      <div style="text-align:right"><b>${statusLabel}</b><br>
+        ${g.src ? `<span class="tag ${g.src}">${g.src === 'auto' ? '자동 기록' : '직접 입력'}</span>` : ''}</div>
+    </div>
+    ${g.movedTo ? `<div class="info" style="margin-top:12px">☔ 우천취소 → <b>${fmtDate(g.movedTo)}</b> 순연 경기</div>` : ''}
+    ${g.from ? `<div class="info" style="margin-top:12px">${g.from.startsWith('tbd|') ? '미편성 경기 날짜 지정' : `☔ ${fmtDate(g.from.split('|')[0])} 우천취소 경기의 순연 경기`}</div>` : ''}
+
+    <div class="sec"><span class="lbl">직관한 사람</span>
+      <div class="seg att">${MEMBERS.map(m => `<button data-att="${esc(m)}" class="${g.attend.includes(m) ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
+    </div>
+
+    ${g.date ? `
+    <div class="sec"><span class="lbl">경기 결과 ${autoInfo ? `<span class="tag auto">${esc(autoInfo)}</span>` : ''}</span>
+      <div class="seg">
+        ${['W', 'L', 'D'].map(r => `<button data-res="${r}" class="${r} ${g.result === r && g.src === 'manual' ? 'on' : g.result === r ? 'on' : ''}">${RES_TXT[r]}</button>`).join('')}
+        <button data-res="R" class="R ${g.status === 'canceled' ? 'on' : ''}">☔ 우천취소</button>
+      </div>
+    </div>
+    <div class="sec"><span class="lbl">점수 (선택)</span>
+      <div class="score">
+        <span>키움</span><input id="our" type="number" inputmode="numeric" min="0" value="${g.our ?? ''}">
+        <span>:</span><input id="their" type="number" inputmode="numeric" min="0" value="${g.their ?? ''}"><span>${esc(g.opp)}</span>
+      </div>
+      <div style="height:8px"></div>
+      <button class="btn line sm" id="saveScore">점수 저장</button>
+      ${(u.result || u.status || u.our != null) ? `<button class="btn line sm" id="resetRes">↺ ${g.auto ? '자동 결과로 되돌리기' : '결과 지우기'}</button>` : ''}
+    </div>` : ''}
+
+    ${(g.status === 'canceled' && !g.movedTo) || !g.date ? `
+    <div class="sec"><span class="lbl">${g.date ? '순연 경기 날짜 지정' : '경기 날짜 지정'}</span>
+      <div class="row"><input id="newDate" class="field grow" type="date" min="${SEASON}-03-01" max="${SEASON}-10-31">
+      <button class="btn sm" id="setDate">추가</button></div>
+      <p class="small muted">자동 업데이트가 켜져 있으면 KBO 발표 후 자동으로 추가돼요.</p>
+    </div>` : ''}
+    ${g.extra === 'manual' ? `<div class="sec"><button class="btn line" id="delExtra">이 추가 경기 삭제</button></div>` : ''}
+
+    <div class="sec"><span class="lbl">메모</span>
+      <textarea id="memo" class="field" rows="2" placeholder="좌석, 함께 간 사람, 그날의 MVP…">${esc(g.memo)}</textarea>
+    </div>
+    <div class="sec"><button class="btn" id="closeSheet">닫기</button></div>
+  </div>`;
+  if (keep) {
+    for (const [id, v] of Object.entries(keep)) if (v != null && $('#' + id) && id !== 'our' && id !== 'their') $('#' + id).value = v;
+    sheet.firstElementChild.scrollTop = scroll;
+  }
+}
+
+async function save(patch, msg) {
+  try { await store.patch(patch); if (msg) toast(msg); }
+  catch (e) { toast('저장 실패: ' + (e.code || e.message)); }
+}
+
+function sheetClick(e) {
+  const g = S.games.find(x => x.key === S.openKey);
+  if (!g) return;
+  const k = g.key;
+  const b = e.target.closest('button');
+  if (e.target.id === 'sheet') return saveMemoAndClose(g);
+  if (!b) return;
+  if (b.id === 'closeSheet') return saveMemoAndClose(g);
+  if (b.dataset.att) {
+    const m = b.dataset.att, on = !g.attend.includes(m);
+    return save({ g: { [k]: { attend: { [m]: on ? true : null } } } }, on ? `${m} 직관 ✓` : `${m} 직관 취소`);
+  }
+  if (b.dataset.res) {
+    const r = b.dataset.res;
+    if (r === 'R') {
+      const on = g.status !== 'canceled';
+      return save({ g: { [k]: on ? { status: 'canceled', result: null, our: null, their: null } : { status: null } } });
+    }
+    return save({ g: { [k]: { result: r, status: 'final' } } });
+  }
+  if (b.id === 'saveScore') {
+    const our = $('#our').value, their = $('#their').value;
+    if (our === '' || their === '') return toast('양 팀 점수를 모두 입력해주세요');
+    const o = +our, th = +their;
+    return save({ g: { [k]: { our: o, their: th, result: o > th ? 'W' : o < th ? 'L' : 'D', status: 'final' } } }, '저장했어요');
+  }
+  if (b.id === 'resetRes') return save({ g: { [k]: { result: null, status: null, our: null, their: null } } }, '되돌렸어요');
+  if (b.id === 'setDate') {
+    const d = $('#newDate').value;
+    if (!d) return toast('날짜를 골라주세요');
+    const nk = `${d}|${g.opp}`;
+    if (S.games.some(x => x.key === nk)) return toast('그날 같은 상대 경기가 이미 있어요');
+    return save({ extra: { [nk]: { date: d, opp: g.opp, home: g.home, from: k } } }, `${fmtDate(d)} 경기 추가`)
+      .then(() => { S.openKey = nk; render(); });
+  }
+  if (b.id === 'delExtra') {
+    if (!confirm('이 경기를 삭제할까요? (직관·결과 기록도 함께 삭제)')) return;
+    return save({ extra: { [k]: null }, g: { [k]: null } }, '삭제했어요').then(closeSheet);
+  }
+}
+function saveMemoAndClose(g) {
+  const v = $('#memo')?.value ?? '';
+  if (v !== g.memo) save({ g: { [g.key]: { memo: v || null } } });
+  closeSheet();
+}
+
+/* ---------------- 직관 통계 ---------------- */
+function renderStats() {
+  const done = S.games.filter(g => g.result);
+  const statsFor = list => ({ all: record(list), home: record(list.filter(g => g.home)), away: record(list.filter(g => !g.home)), cnt: list.length });
+  const pct = r => r.pct == null ? '-' : r.pct.toFixed(3).replace(/^0/, '');
+  const bar = r => r.n ? `<div class="bar"><i style="width:${r.W / r.n * 100}%;background:var(--win)"></i><i style="width:${r.D / r.n * 100}%;background:var(--draw)"></i><i style="width:${r.L / r.n * 100}%;background:var(--lose)"></i></div>` : '<div class="bar"></div>';
+  const wl = r => `${r.W}승 ${r.L}패${r.D ? ` ${r.D}무` : ''}`;
+
+  const people = MEMBERS.map(m => {
+    const list = S.games.filter(g => g.attend.includes(m));
+    const st = statsFor(list.filter(g => g.result));
+    return `<div class="card">
+      <div class="pc">${av(m)}
+        <div><b style="font-size:16px">${esc(m)}</b><div class="small muted">직관 ${list.filter(g => g.status !== 'canceled').length}경기 · ${wl(st.all)}</div>${bar(st.all)}</div>
+        <div class="pct">${pct(st.all)}<small>직관 승률</small></div>
+      </div>
+      <div class="split"><div>고척(홈)<b>${pct(st.home)}</b>${wl(st.home)}</div><div>원정<b>${pct(st.away)}</b>${wl(st.away)}</div><div>예정<b>${list.filter(g => !g.result && g.status !== 'canceled').length}</b>경기</div></div>
+    </div>`;
+  }).join('');
+
+  const fam = S.games.filter(g => g.attend.length && g.result);
+  const together = S.games.filter(g => g.attend.length === MEMBERS.length && g.result);
+  const team = record(done), famR = record(fam), togR = record(together);
+
+  const f = S.statFilter;
+  const shown = S.games.filter(g => g.attend.length && (f === 'all' || g.attend.includes(f)));
+  return $('#view').innerHTML = `
+    <div class="people">${people}</div>
+    <div class="card">
+      <h2>가족 기록</h2>
+      <table>
+        <tr><th></th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th></tr>
+        <tr><td class="t">가족 누구라도 직관</td><td>${famR.n}</td><td>${famR.W}</td><td>${famR.L}</td><td>${famR.D}</td><td><b>${pct(famR)}</b></td></tr>
+        <tr><td class="t">셋이 함께 직관</td><td>${togR.n}</td><td>${togR.W}</td><td>${togR.L}</td><td>${togR.D}</td><td><b>${pct(togR)}</b></td></tr>
+        <tr><td class="t">팀 전체 (비교)</td><td>${team.n}</td><td>${team.W}</td><td>${team.L}</td><td>${team.D}</td><td>${pct(team)}</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>직관 경기</h2>
+      <div class="filters">${['all', ...MEMBERS].map(x => `<button data-sf="${esc(x)}" class="${f === x ? 'on' : ''}">${x === 'all' ? '전체' : esc(x)}</button>`).join('')}</div>
+      <div class="list">${shown.map(listItem).join('') || '<div class="empty">아직 직관 기록이 없어요.<br>일정에서 경기를 눌러 직관 체크!</div>'}</div>
+    </div>`;
+}
+
+/* ---------------- 순위 ---------------- */
+function renderStandings() {
+  const st = S.standings;
+  const rec = record(S.games);
+  if (!st?.rows?.length) {
+    $('#view').innerHTML = `<div class="card"><h2>KBO 팀 순위</h2><div class="empty">시즌이 시작되면 매일 자동으로 업데이트돼요.<br>${SEASON}시즌 개막: 3월 20일</div></div>
+      <div class="card"><h2>키움 시즌 성적 (기록 기준)</h2><div class="big">${rec.W}승 ${rec.L}패 ${rec.D}무</div></div>`;
+    return;
+  }
+  $('#view').innerHTML = `<div class="card">
+    <div class="row between"><h2 style="margin:0">KBO 팀 순위</h2><span class="small muted">${new Date(st.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</span></div>
+    ${st.season && st.season !== SEASON ? `<p class="small muted">※ ${st.season}시즌 순위입니다 (${SEASON}시즌 개막 전)</p>` : ''}
+    <div style="height:8px"></div>
+    <table>
+      <tr><th>순위</th><th style="text-align:left">팀</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>차</th><th>연속</th></tr>
+      ${st.rows.map(r => `<tr class="${r.team === '키움' ? 'me' : ''}"><td>${r.rank}</td><td class="t">${esc(r.team)}</td><td>${r.g}</td><td>${r.w}</td><td>${r.l}</td><td>${r.d}</td><td>${esc(r.pct)}</td><td>${esc(r.gb)}</td><td>${esc(r.streak || '')}</td></tr>`).join('')}
+    </table>
+    ${st.source ? `<p class="small muted">출처: ${esc(st.source)}</p>` : ''}
+  </div>`;
+}
+
+/* ---------------- 설정 ---------------- */
+function renderSettings() {
+  $('#view').innerHTML = `
+    <div class="card"><h2>나는…</h2>
+      <div class="who">${MEMBERS.map(m => `<button data-me="${esc(m)}" class="${S.me === m ? 'on' : ''}">${av(m)}${esc(m)}</button>`).join('')}</div>
+    </div>
+    <div class="card"><h2>동기화</h2>
+      <p class="small">${esc(syncText())}</p>
+      ${FIREBASE_CONFIG ? (store.status !== 'login' ? '<button class="btn line" id="logout">로그아웃</button>' : '')
+        : '<p class="small muted">아직 가족 공유(Firebase)가 연결되지 않아 이 기기에만 저장돼요. README의 "Firebase 연결" 안내를 따라 설정하면 셋이 같은 기록을 봅니다.</p>'}
+    </div>
+    <div class="card"><h2>자동 업데이트</h2>
+      <p class="small">경기 결과와 KBO 순위는 매일 밤 자동으로 가져와요. 직접 입력한 결과가 있으면 그게 우선이에요.</p>
+      <p class="small muted">마지막 업데이트: ${S.auto?.updatedAt ? new Date(S.auto.updatedAt).toLocaleString('ko-KR') : '아직 없음'}</p>
+      <button class="btn ghost" id="reload">지금 새로고침</button>
+    </div>
+    <div class="card"><h2>백업</h2>
+      <div class="row"><button class="btn line" id="export">내보내기</button><button class="btn line" id="import">가져오기</button></div>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+    <p class="small muted" style="text-align:center">2027 KBO 대진표 기준 · 경기 일정은 변경될 수 있습니다</p>`;
+}
+
+/* ---------------- 이벤트 ---------------- */
+document.addEventListener('click', async e => {
+  if (e.target.closest('#sheet')) return sheetClick(e);
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tab) { S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
+  if (b.id === 'meBtn') { S.me = null; return render(); }
+  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${S.me}님!`); return render(); }
+  if (b.dataset.month) { S.month = +b.dataset.month; return render(); }
+  if (b.dataset.key) return openSheet(b.dataset.key);
+  if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
+  if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
+  if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }
+  if (b.id === 'export') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([store.exportJSON()], { type: 'application/json' }));
+    a.download = `heroes2027-backup-${todayStr()}.json`; a.click(); return;
+  }
+  if (b.id === 'import') return $('#importFile').click();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id === 'importFile' && e.target.files[0]) {
+    try { await store.importJSON(await e.target.files[0].text()); toast('가져오기 완료'); }
+    catch { toast('파일을 읽을 수 없어요'); }
+  }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAuto(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
+store.init().catch(e => { store.status = 'error:' + (e.code || 'init'); render(); });
+loadAuto();
