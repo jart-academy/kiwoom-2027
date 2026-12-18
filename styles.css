@@ -591,3 +591,18 @@ button.medal-card:active { transform: scale(.97); }
   .confetti { display: none; }
 }
 .m-say[data-party] { cursor: pointer; }
+/* 패배 위로 (동글이) */
+.party.lose { background: rgba(28,14,40,.6); }
+.party.lose .burst { background: radial-gradient(circle, rgba(255,190,215,.45), rgba(255,190,215,0) 65%); -webkit-mask: none; mask: none; animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(.92); opacity: .8; } 50% { transform: scale(1.06); opacity: 1; } }
+.party.lose .party-m { animation: slidein .8s cubic-bezier(.2,1.2,.4,1) both, sway 2.6s .9s ease-in-out infinite; }
+@keyframes slidein { from { transform: translateX(-140px) rotate(-10deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-6px); } }
+.party.lose .party-win { font-size: 44px; background: linear-gradient(180deg, #fff, #ffd1e1 50%, #f08db3); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 3px 0 #6a2a55) drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+.party.lose .party-card p { color: #ffd1e1; }
+.party.lose .party-card p.sub { font-size: 13.5px; font-weight: 600; color: #f6e6ee; margin-top: 0; animation-delay: .8s; }
+.confetti b { position: absolute; bottom: -30px; color: #ffb3cf; opacity: 0; text-shadow: 0 0 10px rgba(255,150,190,.6); animation: rise linear infinite; }
+.confetti b:nth-child(3n+1) { color: #f3d68f; }
+@keyframes rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(var(--x), -105vh); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .party.lose .party-m, .party.lose .burst { animation: none; } }
