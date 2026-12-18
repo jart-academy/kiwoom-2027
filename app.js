@@ -39,6 +39,7 @@ const savePrefs = () => localStorage.setItem('prefs', JSON.stringify(prefs));
 function applyTheme() {
   const t = prefs.theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.mascot = prefs.mascot === false ? 'off' : 'on';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#55122f' : '#7d1f47');
 }
 applyTheme();
@@ -1096,7 +1097,7 @@ document.addEventListener('click', async e => {
   }
   if (b.dataset.key) return openSheet(b.dataset.key);
   if (b.dataset.pid) return openPlayer(b.dataset.pid);
-  if (b.dataset.mascot) { prefs.mascot = b.dataset.mascot === 'on'; savePrefs(); return render(); }
+  if (b.dataset.mascot) { prefs.mascot = b.dataset.mascot === 'on'; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.themeSet) { prefs.theme = b.dataset.themeSet; savePrefs(); applyTheme(); return render(); }
   if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
   if (b.dataset.ptab) { S.pTab = b.dataset.ptab; S.pSort = null; return render(); }
