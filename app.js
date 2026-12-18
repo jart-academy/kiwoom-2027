@@ -588,7 +588,7 @@ function renderStandings() {
     <div style="height:8px"></div>
     <table>
       <tr><th>순위</th><th style="text-align:left">팀</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>차</th><th>연속</th></tr>
-      ${st.rows.map(r => `<tr class="${r.team === '키움' ? 'me' : ''}"><td>${r.rank}</td><td class="t">${esc(r.team)}</td><td>${r.g}</td><td>${r.w}</td><td>${r.l}</td><td>${r.d}</td><td>${esc(r.pct)}</td><td>${esc(r.gb)}</td><td>${esc(r.streak || '')}</td></tr>`).join('')}
+      ${st.rows.map(r => `<tr class="${r.team === '키움' ? 'me' : ''}"><td>${r.rank}</td><td class="t"><span class="st-team">${r.team === '키움' ? '<img class="tlogo st-logo" src="icons/emblem.png" alt="">' : logoOf(r.team, 'tlogo st-logo')}${esc(r.team)}</span></td><td>${r.g}</td><td>${r.w}</td><td>${r.l}</td><td>${r.d}</td><td>${esc(r.pct)}</td><td>${esc(r.gb)}</td><td>${esc(r.streak || '')}</td></tr>`).join('')}
     </table>
     ${st.source ? `<p class="small muted">출처: ${esc(st.source)}</p>` : ''}
   </div>`;
