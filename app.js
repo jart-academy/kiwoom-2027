@@ -535,6 +535,14 @@ function monthTalk(m, r, n) {
     : r.W >= r.L ? ['sd3', `${rec}! 좋아요`] : ['sd4', `${rec}, 힘내요!`];
   return `<span class="lm-bub">${txt}</span>${mImg(pose, 'lm-peek')}`;
 }
+// 예매: 경기 7일 전 오전 11시 오픈 (알림은 그날 오전 9시)
+function ticketLine(g) {
+  const d = new Date(g.date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 7);
+  const open = d.toISOString().slice(0, 10), t = todayStr();
+  const lbl = `${fmtDate(open)} 오전 11시`;
+  const txt = open > t ? `예매 오픈 <b>${lbl}</b> · ${g.attend.length ? '그날 오전 9시에 알림' : '직관 체크하면 9시에 알림'}` : open === t ? `<b>오늘 오전 11시 예매 오픈!</b>` : `예매 오픈됨 (${lbl})`;
+  return `<div class="vs-line small tkt-line"><span class="lbl">🎟️ 예매</span><span>${txt}</span></div>`;
+}
 function listItem(g) {
   let res = '';
   if (g.result) res = `<span class="res ${g.result}">${RES_TXT[g.result]}</span>`;
@@ -636,7 +644,7 @@ function renderSheet() {
       ${upcoming ? `<div class="foil dday sm"><b class="num">${ddTxt}</b><small>${ddSub}</small></div>` : ''}
     </div>
     ${spLine(g)}
-    ${(r => r ? `<div class="vs-line small"><span class="lbl">상대 전적</span><b>${esc(g.opp)}</b> 상대 ${S.standings.season}시즌 <b class="num ${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}">${vsTxt(r)}</b></div>` : '')(vsOf(g.opp))}`;
+    ${(r => r ? `<div class="vs-line small"><span class="lbl">상대 전적</span><b>${esc(g.opp)}</b> 상대 ${S.standings.season}시즌 <b class="num ${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}">${vsTxt(r)}</b></div>` : '')(vsOf(g.opp))}${upcoming ? ticketLine(g) : ''}`;
 
   const goBtn = upcoming ? (going ? `
     <div class="ticket">
@@ -1102,7 +1110,7 @@ async function enablePush() {
   if (sub && b64u(sub.options.applicationServerKey) !== pub) { await sub.unsubscribe(); sub = null; }
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(pub) });
   const j = sub.toJSON();
-  await save({ push: { [pushId()]: { member: S.me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, pre: myPush()?.pre ?? true, result: myPush()?.result ?? true, at: new Date().toISOString() } } }, '🔔 알림을 켰어요');
+  await save({ push: { [pushId()]: { member: S.me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, pre: myPush()?.pre ?? true, result: myPush()?.result ?? true, ticket: myPush()?.ticket ?? true, at: new Date().toISOString() } } }, '🔔 알림을 켰어요');
 }
 async function disablePush() {
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
@@ -1115,10 +1123,11 @@ function pushCardBody() {
   if (!pushSupported()) return '<p class="small muted">이 브라우저는 알림을 지원하지 않아요.</p>';
   const me = myPush(), on = !!me && Notification.permission === 'granted';
   const others = Object.values(store.data.push || {}).filter(x => x !== me).map(x => x.member);
-  return `<p class="small">경기가 있는 날 <b>오후 1시쯤 경기 안내</b>(시간·선발투수·직관 가족)와 <b>경기가 끝나면 결과</b>를 보내 드려요.</p>
+  return `<p class="small">경기가 있는 날 <b>오후 1시쯤 경기 안내</b>(시간·선발투수·직관 가족)와 <b>경기가 끝나면 결과</b>를 보내 드려요. 직관 체크한 경기는 <b>7일 전 오전 9시에 예매 알림</b>(11시 예매 오픈)도 와요.</p>
     ${on ? `<div class="seg push-opts">
         <button data-pushopt="pre" class="${me.pre !== false ? 'on' : ''}">${me.pre !== false ? '✓ ' : ''}경기 안내</button>
         <button data-pushopt="result" class="${me.result !== false ? 'on' : ''}">${me.result !== false ? '✓ ' : ''}경기 결과</button>
+        <button data-pushopt="ticket" class="${me.ticket !== false ? 'on' : ''}">${me.ticket !== false ? '✓ ' : ''}예매 알림</button>
       </div>
       <button class="btn line" id="pushOff" style="margin-top:10px">이 기기 알림 끄기</button>`
     : `<button class="btn" id="pushOn">🔔 이 기기에서 알림 받기</button>`}

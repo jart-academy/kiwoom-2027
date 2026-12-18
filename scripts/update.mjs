@@ -340,7 +340,17 @@ function pushMessages(games, fam, sent) {
   const goers = a => Object.entries(fam.g?.[key(a)]?.attend || {}).filter(([, v]) => v).map(([m]) => m);
   const where = a => a.home ? `고척 vs ${a.opp}` : `${a.venue || ''} @ ${a.opp}`;
   const out = [];
+  const inWeek = kstDate(7);
+  const md = d => { const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}(${'일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]})`; };
   for (const a of games) {
+    // 예매 알림: 직관 체크한 경기, 7일 전 아침(8~10시 실행) 한 번 — 예매는 7일 전 오전 11시 오픈
+    if (a.date === inWeek && a.status === 'scheduled' && hour >= 8 && hour < 11 && !sent['tkt|' + key(a)]) {
+      const go = goers(a);
+      if (go.length) out.push({ id: 'tkt|' + key(a), kind: 'ticket', go, msg: {
+        title: '🎟️ 오늘 오전 11시 예매 오픈!',
+        body: `${md(a.date)} ${a.time || ''} ${where(a)} · 직관: ${go.map(m => memberName(fam, m)).join('·')}`.replace(/\s+/g, ' '),
+        tag: 'tkt-' + a.date } });
+    }
     // 경기 안내: 경기 당일 낮(11~17시) 실행 때 한 번
     if (a.date === today && a.status === 'scheduled' && hour >= 11 && hour < 18 && !sent['pre|' + key(a)]) {
       const sp = a.sp ? `선발 ${a.sp.our || '미정'} vs ${a.sp.their || '미정'}` : '';
@@ -380,6 +390,7 @@ async function sendPush() {
       if (s[m.kind] === false) continue;
       const msg = { ...m.msg, url: './' };
       if (m.go.includes(s.member) && m.kind === 'pre') msg.body = `${memberName(fam, s.member)}님 직관 가는 날! ` + msg.body;
+      if (m.go.includes(s.member) && m.kind === 'ticket') msg.body = `${memberName(fam, s.member)}님, 예매 잊지 마세요! ` + msg.body;
       if (process.env.PUSH_DRY) { console.log('DRY', s.member, JSON.stringify(msg)); n++; continue; }
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 6 * 3600 }); n++; }
       catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await removeSub(id); else console.error('push 실패', s.member, e.statusCode || e.message); }
