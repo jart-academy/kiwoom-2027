@@ -857,6 +857,53 @@ function renderPlayers() {
 }
 
 /* ---------------- 설정 ---------------- */
+/* ---------------- 알림 (Web Push) ----------------
+   서명 키(VAPID)는 처음 켜는 가족 기기가 만들어 가족 공유 데이터(pushKey)에 저장하고,
+   각 기기의 구독 정보는 push.<기기id> 에 저장한다. 보내는 건 GitHub Actions(scripts/update.mjs). */
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const pushId = () => localStorage.getItem('pushId') || (localStorage.setItem('pushId', Math.random().toString(36).slice(2, 12)), localStorage.getItem('pushId'));
+const myPush = () => store.data.push?.[pushId()];
+async function ensurePushKey() {
+  if (store.data.pushKey?.pub) return store.data.pushKey.pub;
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  const jwk = await crypto.subtle.exportKey('jwk', k.privateKey);
+  const pub = b64u(new Uint8Array([4, ...unb64u(jwk.x), ...unb64u(jwk.y)]));
+  await store.patch({ pushKey: { pub, priv: jwk.d } });
+  return pub;
+}
+async function enablePush() {
+  if (await Notification.requestPermission() !== 'granted') return toast('알림이 허용되지 않았어요. 휴대폰 설정에서 허용해 주세요');
+  const pub = await ensurePushKey();
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && b64u(sub.options.applicationServerKey) !== pub) { await sub.unsubscribe(); sub = null; }
+  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(pub) });
+  const j = sub.toJSON();
+  await save({ push: { [pushId()]: { member: S.me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, pre: myPush()?.pre ?? true, result: myPush()?.result ?? true, at: new Date().toISOString() } } }, '🔔 알림을 켰어요');
+}
+async function disablePush() {
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  await sub?.unsubscribe();
+  await save({ push: { [pushId()]: null } }, '알림을 껐어요');
+}
+function pushCardBody() {
+  if (!FIREBASE_CONFIG || store.mode === 'local') return '<p class="small muted">알림은 가족 공유(Firebase)가 연결돼 있어야 쓸 수 있어요.</p>';
+  if (isIOS() && !isStandalone()) return '<p class="small">아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 받을 수 있어요. 위 "앱 설치"로 홈 화면에 추가한 뒤, 그 앱에서 알림을 켜 주세요.</p>';
+  if (!pushSupported()) return '<p class="small muted">이 브라우저는 알림을 지원하지 않아요.</p>';
+  const me = myPush(), on = !!me && Notification.permission === 'granted';
+  const others = Object.values(store.data.push || {}).filter(x => x !== me).map(x => x.member);
+  return `<p class="small">경기가 있는 날 <b>오후 1시쯤 경기 안내</b>(시간·선발투수·직관 가족)와 <b>경기가 끝나면 결과</b>를 보내 드려요.</p>
+    ${on ? `<div class="seg push-opts">
+        <button data-pushopt="pre" class="${me.pre !== false ? 'on' : ''}">${me.pre !== false ? '✓ ' : ''}경기 안내</button>
+        <button data-pushopt="result" class="${me.result !== false ? 'on' : ''}">${me.result !== false ? '✓ ' : ''}경기 결과</button>
+      </div>
+      <button class="btn line" id="pushOff" style="margin-top:10px">이 기기 알림 끄기</button>`
+    : `<button class="btn" id="pushOn">🔔 이 기기에서 알림 받기</button>`}
+    ${others.length ? `<p class="small muted" style="margin-bottom:0">알림 받는 다른 기기: ${[...new Set(others)].map(esc).join(', ')}</p>` : ''}`;
+}
+
 function renderSettings() {
   $('#view').innerHTML = `
     <div class="card"><h2>나는…</h2>
@@ -869,6 +916,7 @@ function renderSettings() {
       </div>
     </div>
     <div class="card"><h2>앱 설치</h2>${installCardBody()}</div>
+    <div class="card"><h2>알림</h2>${pushCardBody()}</div>
     <div class="card"><h2>동기화</h2>
       <p class="small">${esc(syncText())}</p>
       ${FIREBASE_CONFIG ? (store.status !== 'login' ? '<button class="btn line" id="logout">로그아웃</button>' : '')
@@ -940,6 +988,9 @@ document.addEventListener('click', async e => {
   if (b.dataset.psort) { S.pSort = b.dataset.psort; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
   if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }
+  if (b.id === 'pushOn') { try { await enablePush(); } catch (err) { toast('알림 켜기 실패: ' + err.message); } return; }
+  if (b.id === 'pushOff') { await disablePush(); return; }
+  if (b.dataset.pushopt) { const k = b.dataset.pushopt; return save({ push: { [pushId()]: { [k]: myPush()?.[k] === false } } }); }
   if (b.id === 'export') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([store.exportJSON()], { type: 'application/json' }));

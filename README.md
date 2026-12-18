@@ -38,3 +38,14 @@
 GitHub 저장소의 **Actions** 탭 → "경기 결과·순위 업데이트 & 배포" → **Run workflow** 로 바로 실행할 수도 있습니다.
 
 로컬 실행: `node scripts/update.mjs` (Node 22 이상)
+
+## 알림 켜기
+
+경기 당일 낮(오후 1시쯤)에 경기 안내, 경기가 끝나면 결과를 휴대폰 알림으로 보내요.
+
+1. GitHub 저장소 → **Settings → Secrets and variables → Actions → New repository secret**
+   - Name: `FAMILY_PASSWORD`
+   - Secret: 앱에 로그인할 때 쓰는 **가족 비밀번호**
+2. 앱 **설정 → 알림 → 이 기기에서 알림 받기** (아이폰은 홈 화면에 추가한 앱에서)
+
+알림 서명 키는 처음 알림을 켠 기기가 만들어 가족 공유 데이터에 저장해요.
