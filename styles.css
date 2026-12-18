@@ -334,3 +334,12 @@ tr.me td:first-child { border-radius: 10px 0 0 10px; } tr.me td:last-child { bor
 .pstats b { display: block; font-size: 15px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
 .pstats .on small, .pstats .on b { color: var(--bur); }
 [data-theme="dark"] .pstats .on small, [data-theme="dark"] .pstats .on b { color: #f3d68f; }
+
+/* 상대팀 인시그니아 (달력 칸 가운데 크게) */
+.tlogo { display: block; object-fit: contain; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.18)); }
+.cell .tlogo { width: 34px; height: 30px; margin-top: 1px; }
+.cell.game.home .tlogo, [data-theme="dark"] .cell.game.away .tlogo { width: 32px; height: 32px; background: #fff; border-radius: 50%; padding: 3px; filter: none;
+  box-shadow: 0 2px 6px rgba(40,0,15,.35), inset 0 0 0 1px rgba(243,214,143,.8); }
+.cell.canceled .tlogo { opacity: .45; filter: grayscale(1); }
+.cell:has(.tlogo) .opp { font-size: 10px; font-weight: 800; margin-top: 1px; }
+.cell:has(.tlogo) .ven { display: none; }

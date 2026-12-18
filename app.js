@@ -8,6 +8,8 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const MONTHS = [3, 4, 5, 6, 7, 8];
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const RES_TXT = { W: '승', L: '패', D: '무' };
+const TEAM_LOGO = { KIA: 'kia', LG: 'lg', 두산: 'doosan', SSG: 'ssg', NC: 'nc', 롯데: 'lotte', 한화: 'hanwha', KT: 'kt', 삼성: 'samsung' };
+const logoOf = (opp, cls = 'tlogo') => TEAM_LOGO[opp] ? `<img class="${cls}" src="icons/teams/${TEAM_LOGO[opp]}.svg" alt="" loading="lazy">` : '';
 
 const S = {
   tab: new URLSearchParams(location.search).get('tab') || localStorage.getItem('tab') || 'schedule',
@@ -283,7 +285,7 @@ function renderSchedule() {
     else if (ds < t) badge = `<span class="badge Q">?</span>`;
     const att = [...new Set(gs.flatMap(x => x.attend))];
     cells += `<button class="cell ${cls.join(' ')}" data-key="${esc(g.key)}">
-      <span class="d">${d}${gs.length > 1 ? ' DH' : ''}</span>${badge}
+      <span class="d">${d}${gs.length > 1 ? ' DH' : ''}</span>${badge}${logoOf(g.opp)}
       <span class="opp">${esc(g.opp)}</span><span class="ven">${esc(g.venue)}</span>
       <span class="dots">${dotsOf(att)}</span>
     </button>`;
@@ -294,7 +296,7 @@ function renderSchedule() {
     <div class="mhead"><b>${m}월</b><span class="small muted">${monthGames.length}경기 · 홈 ${monthGames.filter(g => g.home).length} · 원정 ${monthGames.filter(g => !g.home).length}${mr.n ? ` · ${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}` : ''}</span></div>
     <div class="cal">${cells}</div>
     <div class="legend">
-      <span><i style="background:var(--b)"></i>홈(고척)</span>
+      <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
       <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
       ${MEMBERS.map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(x)}</span>`).join('')}
       <span>☔ 우천취소</span>
