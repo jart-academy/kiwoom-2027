@@ -15,7 +15,7 @@ const S = {
   tab: new URLSearchParams(location.search).get('tab') || localStorage.getItem('tab') || 'schedule',
   me: localStorage.getItem('me'),
   month: null,
-  auto: null, standings: null, players: null, pTab: 'hit', pSort: null,
+  auto: null, standings: null, players: null, box: {}, boxTab: null, pTab: 'hit', pSort: null,
   games: [],
   statFilter: 'all',
 };
@@ -338,6 +338,47 @@ function listItem(g) {
   </button>`;
 }
 
+/* ---------------- 박스스코어 (data/box/날짜-번째.json) ---------------- */
+const boxPath = g => `data/box/${g.date}-${g.auto?.dh || 1}.json`;
+function loadBox(g) {
+  const k = g.key;
+  if (S.box[k] !== undefined) return;
+  S.box[k] = 'loading';
+  loadJSON(boxPath(g)).then(b => {
+    S.box[k] = b || null;
+    if (S.openKey === k && $('#boxSlot')) $('#boxSlot').innerHTML = boxHtml(g);
+  });
+}
+// 타석 결과 중 안타·볼넷을 구분해서 색칠
+const paCls = t => /홈/.test(t) ? 'hr' : /[안2-3]$|[안]|2$|3$/.test(t) && !/병|땅|비|직|파|희/.test(t) ? 'hit' : /4구|사구|고4/.test(t) ? 'bb' : /삼진|낫/.test(t) ? 'k' : '';
+function boxHtml(g) {
+  loadBox(g);
+  const b = S.box[g.key];
+  if (b === 'loading' || b === undefined) return `<div class="sec box-wait small muted">경기 기록 불러오는 중…</div>`;
+  if (!b) return '';
+  const ours = b.home.id === 'WO' ? 'home' : 'away', theirs = ours === 'home' ? 'away' : 'home';
+  const last = Math.max(9, ...[b.away.line, b.home.line].map(l => l.reduce((m, v, i) => v !== '-' && v !== '' ? i + 1 : m, 0)));
+  const inns = b.innings.slice(0, last);
+  const lineRow = side => { const t = b[side]; return `<tr class="${side === ours ? 'us' : ''}"><th>${side === ours ? '<img class="tlogo st-logo" src="icons/emblem.png" alt="">' : logoOf(t.name, 'tlogo st-logo')}${esc(t.name)}</th>${t.line.slice(0, last).map(v => `<td>${esc(v)}</td>`).join('')}${t.rhe.slice(0, 3).map((v, i) => `<td class="${i === 0 ? 'r' : 'he'}">${esc(v)}</td>`).join('')}</tr>`; };
+  const tab = S.boxTab || 'hit-us';
+  const [kind, who] = tab.split('-'), side = who === 'us' ? ours : theirs;
+  const T = b[side];
+  const list = kind === 'hit'
+    ? T.hitters.map(h => `<div class="bh"><span class="bo num">${esc(h.o)}</span><span class="bpos">${esc(h.pos.replace(/[一二三]/g, c => ({ 一: '1', 二: '2', 三: '3' }[c])))}</span><b class="bn">${esc(h.name)}</b>
+        <span class="bpa">${h.pa.filter(Boolean).map(t => `<i class="${paCls(t)}">${esc(t)}</i>`).join('')}</span>
+        <span class="bst num"><b class="${h.H >= 2 ? 'multi' : h.H ? 'hit' : ''}">${h.H}/${h.AB}</b>${h.RBI ? `<small>${h.RBI}타점</small>` : ''}</span></div>`).join('')
+    : T.pitchers.map(p => `<div class="bh"><b class="bn">${esc(p.name)}</b>${p.res ? `<span class="badge-res r-${{ 승: 'W', 패: 'L', 세: 'S', 세이브: 'S', 홀드: 'H' }[p.res] || 'x'}">${esc(p.res)}</span>` : ''}<span class="bapp small muted">${p.app === '선발' ? '선발' : ''}</span>
+        <span class="bpa"><i>${p.H}피안타</i><i>${p.SO}K</i>${p.BB ? `<i>${p.BB}볼넷</i>` : ''}<i>${p.NP}구</i></span>
+        <span class="bst num"><b class="${p.ER === 0 ? 'zero' : p.ER >= 4 ? 'bad' : ''}">${esc(ipTxt(p.IP))}</b><small>이닝 ${p.ER}자책</small></span></div>`).join('');
+  const tabs = [['hit-us', '키움 타자'], ['pit-us', '키움 투수'], ['hit-them', `${b[theirs].name} 타자`], ['pit-them', `${b[theirs].name} 투수`]];
+  return `<div class="sec"><div class="row between"><span class="lbl" style="margin:0">경기 기록</span><span class="small muted">${esc(b.venue)}${b.crowd ? ` · 관중 ${esc(b.crowd)}` : ''}${b.dur ? ` · ${esc(b.dur)}` : ''}</span></div>
+    <div class="line-wrap"><table class="line"><tr><th></th>${inns.map(i => `<th>${esc(i)}</th>`).join('')}<th class="r">R</th><th>H</th><th>E</th></tr>${lineRow('away')}${lineRow('home')}</table></div>
+    ${b.etc.length ? `<div class="etc">${b.etc.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}</div>` : ''}
+    <div class="box-tabs">${tabs.map(([k, l]) => `<button data-boxtab="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+    <div class="blist">${list}</div>
+    <p class="small muted" style="text-align:center;margin:6px 0 0">출처: KBO 공식 홈페이지</p></div>`;
+}
+
 /* ---------------- 경기 상세 시트 ---------------- */
 // 스코어보드 팀 칸: opp가 null이면 키움
 const teamTile = (opp, side) => opp
@@ -453,6 +494,7 @@ function renderSheet() {
     ${head}
     ${goBtn}
     ${board}
+    ${g.auto?.status === 'final' ? `<div id="boxSlot">${boxHtml(g)}</div>` : ''}
     ${g.movedTo ? `<div class="info" style="margin-top:12px">☂ 우천취소 → <b>${fmtDate(g.movedTo)}</b> 순연 경기</div>` : ''}
     ${g.from ? `<div class="info" style="margin-top:12px">${g.from.startsWith('tbd|') ? '미편성 경기 · 날짜 지정됨' : `☂ ${fmtDate(g.from.split('|')[0])} 우천취소 경기의 순연 경기`}</div>` : ''}
     ${fam}
@@ -489,6 +531,7 @@ function sheetClick(e) {
     return save({ g: { [k]: { attend: { [S.me]: on ? true : null } } } }, on ? `${S.me} 직관 확정 ✓` : `${S.me} 직관 취소`);
   }
   if (b.id === 'editRes') { S.editRes = true; return renderSheet(); }
+  if (b.dataset.boxtab) { S.boxTab = b.dataset.boxtab; $('#boxSlot').innerHTML = boxHtml(g); return; }
   if (b.dataset.att) {
     const m = b.dataset.att, on = !g.attend.includes(m);
     return save({ g: { [k]: { attend: { [m]: on ? true : null } } } }, on ? `${m} 직관 ✓` : `${m} 직관 취소`);
@@ -635,7 +678,7 @@ const HIT_RATE = ['AVG', 'OBP', 'SLG', 'OPS'], PIT_LOW = ['ERA', 'WHIP'];
 const MIN_PA = 100, MIN_IP = 30;
 // "155 2/3" → 155.667 (정렬용) / "155⅔" (표시용)
 const ipNum = s => { const [a, b] = String(s).split(' '); let v = +a || 0; if (b) { const [n, d] = b.split('/'); v += n / d; } return v; };
-const ipTxt = s => String(s).replace(' 1/3', '⅓').replace(' 2/3', '⅔').replace(/^0(?=[⅓⅔])/, '');
+const ipTxt = s => String(s).replace(/ ?([12])\/3/, (m, n) => n === '1' ? '⅓' : '⅔').replace(/^0(?=[⅓⅔])/, '');
 const numOr = (x, d) => (x === '-' || x === '' || x == null ? d : +x);
 
 // 선수 사진: KBO 홈페이지 사진(94×118). 그 시즌 사진이 없으면 전 시즌, 그것도 없으면 이름 첫 글자

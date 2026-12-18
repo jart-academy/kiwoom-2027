@@ -1,6 +1,6 @@
 // KBO 공식 홈페이지에서 키움 경기 결과와 팀 순위를 가져와 data/*.json 으로 저장
 // 사용: node scripts/update.mjs  (SEASON 환경변수로 시즌 변경 가능)
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 
 const SEASON = +(process.env.SEASON || 2027);
 const TEAM = '키움', TEAM_ID = 'WO';
@@ -257,10 +257,66 @@ async function updatePlayers() {
   console.log(`players: ${season}시즌 타자 ${hitters.length}명, 투수 ${pitchers.length}명`);
 }
 
+/* ---------------- 박스스코어 (끝난 키움 경기마다 data/box/날짜-번째.json 한 번 저장) ---------------- */
+const kboPost = async (path, params) => {
+  const r = await fetch(BASE + path, { method: 'POST', body: new URLSearchParams(params),
+    headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Referer: `${BASE}/` } });
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  const t = (await r.text()).replace(/^\uFEFF/, '');
+  if (!t.trimStart().startsWith('{')) throw new Error(`${path}: JSON 아님`);
+  return JSON.parse(t);
+};
+const tbl = s => { try { const t = typeof s === 'string' ? JSON.parse(s) : s; return t; } catch { return null; } };
+const cellsOf = r => r.row.map(c => strip(String(c.Text ?? '').replace(/&nbsp;/g, ' ')).join(' '));
+const rowsOf = t => (tbl(t)?.rows || []).map(cellsOf);
+async function fetchBox(gid, season) {
+  const q = { leId: '1', srId: '0', seasonId: String(season), gameId: gid };
+  const sb = await kboPost('/ws/Schedule.asmx/GetScoreBoardScroll', q);
+  const bx = await kboPost('/ws/Schedule.asmx/GetBoxScoreScroll', q);
+  const line = rowsOf(sb.table2), rhe = rowsOf(sb.table3);
+  const inn = (tbl(sb.table2)?.headers?.[0]?.row || []).map(c => c.Text);
+  const hitters = side => {
+    const h = bx.arrHitter?.[side]; if (!h) return [];
+    const a = rowsOf(h.table1), pa = rowsOf(h.table2), st = rowsOf(h.table3);
+    return a.map((x, i) => ({ o: x[0], pos: x[1], name: x[2], pa: (pa[i] || []).map(v => v.trim()), AB: int(st[i]?.[0]), H: int(st[i]?.[1]), RBI: int(st[i]?.[2]), R: int(st[i]?.[3]), AVG: rate(st[i]?.[4]) }));
+  };
+  const pitchers = side => rowsOf(bx.arrPitcher?.[side]?.table).map(c => ({ name: c[0], app: c[1], res: c[2].trim(), IP: c[6], TBF: int(c[7]), NP: int(c[8]), H: int(c[10]), HR: int(c[11]), BB: int(c[12]), SO: int(c[13]), R: int(c[14]), ER: int(c[15]), ERA: c[16] }));
+  return {
+    gid, date: sb.G_DT, venue: sb.S_NM, crowd: sb.CROWD_CN, start: sb.START_TM, end: sb.END_TM, dur: sb.USE_TM,
+    away: { name: sb.AWAY_NM, id: sb.AWAY_ID, line: line[0] || [], rhe: rhe[0] || [], hitters: hitters(0), pitchers: pitchers(0) },
+    home: { name: sb.HOME_NM, id: sb.HOME_ID, line: line[1] || [], rhe: rhe[1] || [], hitters: hitters(1), pitchers: pitchers(1) },
+    innings: inn.length ? inn : (line[0] || []).map((_, i) => String(i + 1)),
+    etc: rowsOf(bx.tableEtc).filter(r => r[0] && r[1]),
+  };
+}
+async function updateBoxScores() {
+  const res = JSON.parse(await readFile(out('results.json'), 'utf8').catch(() => '{}'));
+  // 테스트: BOX_TEST="2026-09-22" 처럼 지난 시즌 날짜를 직접 지정
+  const want = process.env.BOX_TEST ? process.env.BOX_TEST.split(',').map(d => ({ date: d, dh: 0 }))
+    : (res.games || []).filter(g => g.status === 'final');
+  await mkdir(new URL('../data/box/', import.meta.url), { recursive: true });
+  let n = 0, made = 0;
+  const lists = {};
+  for (const g of want) {
+    const file = `box/${g.date}-${g.dh || 1}.json`;
+    if (await access(out(file)).then(() => true, () => false)) continue;
+    if (n++ >= 25) break;  // 한 번에 너무 많이 가져오지 않기
+    const ymd = g.date.replaceAll('-', '');
+    lists[ymd] ||= (await kboPost('/ws/Main.asmx/GetKboGameList', { leId: '1', srId: '0,1,3,4,5,6,7,8,9', date: ymd })).game || [];
+    const mine = lists[ymd].filter(x => x.AWAY_ID === TEAM_ID || x.HOME_ID === TEAM_ID).sort((a, b) => a.G_ID.localeCompare(b.G_ID));
+    const x = mine[(g.dh || 1) - 1] || mine[0];
+    if (!x) continue;
+    const box = await fetchBox(x.G_ID, x.SEASON_ID || g.date.slice(0, 4));
+    if (!box.away.hitters.length) continue;  // 아직 기록이 없으면 다음 실행 때 다시
+    await writeFile(out(file), JSON.stringify(box) + '\n'); made++;
+  }
+  console.log(`box: 새 박스스코어 ${made}개`);
+}
+
 // 실행할 때마다 data/status.json 에 작업별 성공·실패를 남긴다.
 // 앱은 이걸 보고 업데이트가 멈췄는지 알려 주고, 매일 커밋이 생겨 GitHub 예약 실행도 꺼지지 않는다.
 let failed = 0;
-const jobs = [['results', updateResults], ['standings', updateStandings], ['players', updatePlayers]];
+const jobs = [['results', updateResults], ['standings', updateStandings], ['players', updatePlayers], ['box', updateBoxScores]];
 const status = JSON.parse(await readFile(out('status.json'), 'utf8').catch(() => '{}'));
 status.jobs ||= {};
 for (const [name, job] of jobs) {
