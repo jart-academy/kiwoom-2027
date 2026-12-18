@@ -132,7 +132,7 @@ async function loadJSON(path) {
 }
 async function loadAuto() {
   const [a, s, p, u] = await Promise.all(['results', 'standings', 'players', 'status'].map(f => loadJSON(`data/${f}.json`)));
-  S.auto = a; S.standings = s; S.players = p; S.upd = u;
+  S.auto = a; S.standings = s; S.players = p; S.upd = u; S.autoLoaded = true;
   recompute(); render();
 }
 
@@ -161,14 +161,37 @@ function render() {
 
 // ── 승리 축하(턱돌이) / 패배 위로(동글이): 어제·오늘 경기는 기기마다 한 번 자동으로 ──
 function checkCelebrate() {
-  if (!mascotOn() || document.querySelector('.party')) return;
+  if (!mascotOn() || !S.autoLoaded || document.querySelector('.party') || !S.me) return;
   const t = todayStr(), y = new Date(Date.now() + 9 * 3600e3 - 864e5).toISOString().slice(0, 10);
-  const g = [...S.games].reverse().find(x => (['W', 'L', 'D'].includes(x.result) || x.status === 'canceled') && (x.date === t || x.date === y));
-  if (!g) return;
   const seen = JSON.parse(localStorage.getItem('celebrated') || '[]');
-  if (seen.includes(g.key)) return;
-  localStorage.setItem('celebrated', JSON.stringify([...seen, g.key].slice(-30)));
-  celebrate(g);
+  const mark = k => localStorage.setItem('celebrated', JSON.stringify([...seen, k].slice(-40)));
+  const g = [...S.games].reverse().find(x => (['W', 'L', 'D'].includes(x.result) || x.status === 'canceled') && (x.date === t || x.date === y));
+  if (g && !seen.includes(g.key)) { mark(g.key); return celebrate(g); }
+  // 직관 가는 날: 오늘 경기에 내가 직관 체크했으면 경기 전 한 번 응원
+  const c = S.games.find(x => x.date === t && !x.result && x.status !== 'canceled' && x.attend.includes(S.me));
+  if (c && !seen.includes('cheer|' + c.key)) { mark('cheer|' + c.key); return cheer(c); }
+}
+function cheer(g) {
+  document.querySelector('.party')?.remove();
+  const others = g.attend.filter(m => m !== S.me).map(nameOf);
+  const shouts = ['키움!', '히어로즈!', '파이팅!', '⚾', '최강 키움!', '안타!', '홈런!', '✦'];
+  const bits = Array.from({ length: 18 }, (_, i) => `<em style="left:${(i * 37 + 5) % 92}%;animation-delay:${(i % 9) * 0.35}s;animation-duration:${3.2 + (i % 4) * 0.5}s;font-size:${13 + (i % 3) * 4}px;--x:${((i * 23) % 40) - 20}px">${shouts[i % shouts.length]}</em>`).join('');
+  const el = document.createElement('div');
+  el.className = 'party cheer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '직관 가는 날 응원');
+  el.innerHTML = `<div class="confetti" aria-hidden="true">${bits}</div>
+    <div class="party-card">
+      <div class="burst" aria-hidden="true"></div>
+      <div class="cheer-m"><img class="party-m" src="icons/mascot/tuk.webp" alt="턱돌이"><span class="flag" aria-hidden="true">KIWOOM</span></div>
+      <div class="party-win">직관 가는 날!</div>
+      <div class="party-score num"><span>${g.home ? 'vs' : '@'} ${esc(g.opp)}${g.time ? ' · ' + esc(g.time) : ''}${g.venue ? ' · ' + esc(g.venue) : ''}</span></div>
+      <p>${others.length ? `${esc(nameOf(S.me))}·${esc(others.join('·'))} 함께 가요!` : `${esc(nameOf(S.me))}님, 오늘 응원 부탁해요!`}</p>
+      <p class="sub">턱돌이: 목 터져라 같이 응원해요! 📣</p>
+      <small>눌러서 닫기</small>
+    </div>`;
+  el.onclick = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 300); };
+  document.body.appendChild(el);
+  navigator.vibrate?.([40, 60, 40, 60, 40]);
+  setTimeout(() => el.isConnected && el.onclick(), 7000);
 }
 function celebrate(g) {
   document.querySelector('.party')?.remove();
