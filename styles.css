@@ -530,7 +530,10 @@ button.medal-card:active { transform: scale(.97); }
 
 /* ── 마스코트 ── */
 .mascot { display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
-.hero .hero-m { position: absolute; right: 2px; bottom: -6px; height: 118px; width: 112px; object-fit: contain; object-position: right bottom; filter: drop-shadow(0 6px 10px rgba(40,4,20,.35)); z-index: 0; }
+.hero .hero-m { position: absolute; right: 2px; bottom: -6px; height: 118px; width: 112px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 6px 10px rgba(40,4,20,.35)); z-index: 0; }
+/* 다음 경기 카드: 마스코트를 D-day 배지 아래 가운데에 */
+.hero-side { position: relative; flex: none; }
+.hero .hero-side .hero-m { right: auto; bottom: auto; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); height: 120px; width: 120px; }
 .hero-btns.with-m { padding-right: 108px; position: relative; z-index: 1; }
 .hero-btns.with-m .btn { padding-left: 8px; padding-right: 8px; }
 .hero.fam .fam-m { height: 74px; width: auto; margin: -6px 0 2px auto; filter: drop-shadow(0 4px 8px rgba(40,4,20,.3)); }

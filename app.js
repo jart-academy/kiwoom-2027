@@ -446,9 +446,8 @@ function renderSchedule() {
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
           ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
-        <div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>
+        <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>${mImg(dayPose(), 'hero-m')}</div>
       </div>
-      ${mImg(dayPose(), 'hero-m')}
       <div class="hero-btns${mascotOn() ? ' with-m' : ''}">
         <button class="btn gold" data-go="${esc(next.key)}">${going ? '직관 가요 ✓' : '직관 갈래요'}</button>
         <button class="btn glass" data-key="${esc(next.key)}">경기 정보</button>
