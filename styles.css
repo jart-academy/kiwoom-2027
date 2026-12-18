@@ -424,3 +424,10 @@ button.medal-card:active { transform: scale(.97); }
 [data-theme="dark"] .rg-main.zero { color: #4fd18f; } [data-theme="dark"] .rg-main.bad { color: #ff7d8c; }
 .badge-res { flex: none; font-size: 11px; font-weight: 800; color: #fff; border-radius: 6px; padding: 0 5px; line-height: 17px; background: #7f8c8d; }
 .badge-res.r-W { background: #1f8a55; } .badge-res.r-L { background: #c8384a; } .badge-res.r-S, .badge-res.r-H { background: #2f6fb0; }
+/* 자동 업데이트 상태 */
+.sync.warn { color: #ffd2d8; font-weight: 700; }
+.jobs { display: grid; gap: 6px; margin: 8px 0 10px; }
+.job { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--info); }
+.job span { color: var(--muted); font-size: 12px; text-align: right; }
+.job b::before { content: '●'; margin-right: 6px; font-size: 10px; vertical-align: 1px; }
+.job.ok b::before { color: #1f8a55; } .job.warn b::before { color: #d79b1f; } .job.bad b::before { color: #c8384a; }

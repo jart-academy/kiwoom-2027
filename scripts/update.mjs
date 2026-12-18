@@ -248,9 +248,17 @@ async function updatePlayers() {
   console.log(`players: ${season}시즌 타자 ${hitters.length}명, 투수 ${pitchers.length}명`);
 }
 
+// 실행할 때마다 data/status.json 에 작업별 성공·실패를 남긴다.
+// 앱은 이걸 보고 업데이트가 멈췄는지 알려 주고, 매일 커밋이 생겨 GitHub 예약 실행도 꺼지지 않는다.
 let failed = 0;
-const jobs = [updateResults, updateStandings, updatePlayers];
-for (const job of jobs) {
-  try { await job(); } catch (e) { failed++; console.error(job.name, 'failed:', e.message); }
+const jobs = [['results', updateResults], ['standings', updateStandings], ['players', updatePlayers]];
+const status = JSON.parse(await readFile(out('status.json'), 'utf8').catch(() => '{}'));
+status.jobs ||= {};
+for (const [name, job] of jobs) {
+  const j = status.jobs[name] ||= {};
+  try { await job(); j.ok = true; j.lastOk = nowIso(); delete j.error; }
+  catch (e) { failed++; j.ok = false; j.error = String(e.message).slice(0, 200); console.error(name, 'failed:', e.message); }
 }
+status.checkedAt = nowIso();
+await writeFile(out('status.json'), JSON.stringify(status, null, 1) + '\n');
 process.exit(failed === jobs.length ? 1 : 0);

@@ -122,8 +122,8 @@ async function loadJSON(path) {
   } catch { return null; }
 }
 async function loadAuto() {
-  const [a, s, p] = await Promise.all([loadJSON('data/results.json'), loadJSON('data/standings.json'), loadJSON('data/players.json')]);
-  S.auto = a; S.standings = s; S.players = p;
+  const [a, s, p, u] = await Promise.all(['results', 'standings', 'players', 'status'].map(f => loadJSON(`data/${f}.json`)));
+  S.auto = a; S.standings = s; S.players = p; S.upd = u;
   recompute(); render();
 }
 
@@ -137,6 +137,9 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   $('#meBtn').innerHTML = S.me ? `${esc(S.me)} ▾` : '누구세요? ▾';
   $('#syncBar').textContent = syncText();
+  const stale = staleText();
+  $('#syncBar').classList.toggle('warn', !!stale);
+  if (stale) $('#syncBar').textContent = '⚠️ ' + stale;
   if (!S.me) return renderWho();
   if (store.status === 'login') return renderLogin();
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
@@ -144,9 +147,23 @@ function render() {
   else if (S.openPlayer) renderPlayerSheet();
 }
 
+// 자동 업데이트가 멈췄는지: 하루 세 번 도니까 30시간 넘게 성공이 없으면 알린다
+const STALE_H = 30;
+const JOB_NAME = { results: '경기 결과', standings: '순위', players: '선수 기록' };
+const hoursSince = t => t ? (Date.now() - new Date(t)) / 36e5 : Infinity;
+const shortTime = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+function staleText() {
+  const u = S.upd;
+  if (!u) return '';
+  const h = hoursSince(u.checkedAt);
+  if (h > STALE_H) return `자동 업데이트가 ${h > 48 ? Math.floor(h / 24) + '일' : Math.floor(h) + '시간'}째 멈춰 있어요`;
+  const bad = Object.entries(u.jobs || {}).filter(([, j]) => !j.ok && hoursSince(j.lastOk) > STALE_H).map(([k]) => JOB_NAME[k] || k);
+  return bad.length ? `${bad.join('·')} 업데이트가 안 되고 있어요` : '';
+}
 function syncText() {
   const st = store.status;
-  const up = S.auto?.updatedAt ? ` · 경기결과 ${new Date(S.auto.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 업데이트` : '';
+  const at = S.upd?.checkedAt || S.auto?.updatedAt;
+  const up = at ? ` · KBO 확인 ${shortTime(at)}` : '';
   if (st === 'local') return '📱 이 기기에만 저장 중' + up;
   if (st === 'synced') return '☁️ 가족 공유 동기화됨' + up;
   if (st === 'offline') return '📴 오프라인 — 연결되면 자동 동기화' + up;
@@ -776,7 +793,9 @@ function renderSettings() {
     </div>
     <div class="card"><h2>자동 업데이트</h2>
       <p class="small">경기 결과와 KBO 순위는 매일 밤 자동으로 가져와요. 직접 입력한 결과가 있으면 그게 우선이에요.</p>
-      <p class="small muted">마지막 업데이트: ${S.auto?.updatedAt ? new Date(S.auto.updatedAt).toLocaleString('ko-KR') : '아직 없음'}</p>
+      <p class="small muted">마지막 확인: ${S.upd?.checkedAt ? new Date(S.upd.checkedAt).toLocaleString('ko-KR') : '아직 없음'}</p>
+      ${S.upd?.jobs ? `<div class="jobs">${Object.entries(S.upd.jobs).map(([k, j]) => `<div class="job ${j.ok ? 'ok' : hoursSince(j.lastOk) > STALE_H ? 'bad' : 'warn'}"><b>${JOB_NAME[k] || esc(k)}</b><span>${j.ok ? '정상' : '실패'}${j.lastOk ? ` · 마지막 성공 ${shortTime(j.lastOk)}` : ''}</span></div>`).join('')}</div>` : ''}
+      ${staleText() ? '<p class="small" style="color:var(--lose)">⚠️ KBO 홈페이지가 바뀌었거나 GitHub 자동 실행이 멈췄을 수 있어요. Claude에게 "업데이트가 멈췄어"라고 알려 주세요.</p>' : ''}
       <button class="btn ghost" id="reload">지금 새로고침</button>
     </div>
     <div class="card"><h2>백업</h2>
