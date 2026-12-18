@@ -123,8 +123,17 @@ async function updateStandings() {
   const rows = [...table.matchAll(/<tr[\s\S]*?<\/tr>/g)].map(m => cells(m[0])).filter(c => c.length >= 10)
     .map(c => ({ rank: +c[0], team: c[1], g: +c[2], w: +c[3], l: +c[4], d: +c[5], pct: c[6], gb: c[7], last10: c[8], streak: c[9], homeRec: c[10], awayRec: c[11] }));
   if (rows.length < 10) throw new Error('standings parse failed: ' + rows.length);
-  const data = { season: date ? +date[1] : SEASON, date: date ? `${date[1]}-${date[2]}-${date[3]}` : null, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', rows };
-  await save('standings.json', data, 'rows');
+  // 팀간 승패표에서 키움 줄 → { 삼성: '4-11-1', ... }
+  const vsTable = [...html.matchAll(/<table[\s\S]*?<\/table>/g)].map(m => m[0]).find(t => t.includes('(승-패-무)'));
+  let vs = {};
+  if (vsTable) {
+    const trs = [...vsTable.matchAll(/<tr[\s\S]*?<\/tr>/g)].map(m => [...m[0].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(c => strip(c[1]).join(' ')));
+    const head = trs[0].map(h => h.replace('(승-패-무)', '').trim());
+    const ours = trs.find(r => r[0] === '키움');
+    if (ours) head.forEach((h, i) => { if (i > 0 && h !== '합계' && /^\d+-\d+-\d+$/.test(ours[i] || '')) vs[h] = ours[i]; });
+  }
+  const data = { season: date ? +date[1] : SEASON, date: date ? `${date[1]}-${date[2]}-${date[3]}` : null, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', rows, vs };
+  await save('standings.json', data, ['rows', 'vs']);
   console.log(`standings: ${data.date} ${rows.map(r => r.rank + r.team).join(' ')}`);
 }
 

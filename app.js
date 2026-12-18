@@ -383,7 +383,8 @@ function renderSheet() {
       </div>
       ${upcoming ? `<div class="foil dday sm"><b class="num">${ddTxt}</b><small>${ddSub}</small></div>` : ''}
     </div>
-    ${spLine(g)}`;
+    ${spLine(g)}
+    ${(r => r ? `<div class="vs-line small"><span class="lbl">상대 전적</span><b>${esc(g.opp)}</b> 상대 ${S.standings.season}시즌 <b class="num ${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}">${vsTxt(r)}</b></div>` : '')(vsOf(g.opp))}`;
 
   const goBtn = upcoming ? (going ? `
     <div class="ticket">
@@ -592,6 +593,19 @@ function renderStats() {
 }
 
 /* ---------------- 순위 ---------------- */
+// 키움 상대 전적 (KBO 팀간 승패표)
+const vsOf = (opp, st = S.standings) => { const v = st?.vs?.[opp]; if (!v) return null; const [w, l, d] = v.split('-').map(Number); return { w, l, d }; };
+const vsTxt = r => `${r.w}승 ${r.l}패${r.d ? ` ${r.d}무` : ''}`;
+function vsCard(st) {
+  if (!st?.vs || !Object.keys(st.vs).length) return '';
+  const teams = st.rows.map(r => r.team).filter(t => t !== '키움' && st.vs[t]);
+  return `<div class="card"><div class="row between"><h2 style="margin:0">키움 상대 전적</h2><span class="small muted">${st.season}시즌</span></div>
+    <div class="vs-list">${teams.map(t => { const r = vsOf(t, st), pct = r.w + r.l ? r.w / (r.w + r.l) : 0; return `
+      <div class="vs-row">${logoOf(t, 'tlogo st-logo')}<b>${esc(t)}</b>
+        <span class="vs-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></span>
+        <span class="vs-rec num ${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}">${vsTxt(r)}</span></div>`; }).join('')}</div>
+    <p class="small muted" style="margin-bottom:0">막대는 키움이 이긴 비율이에요 (무승부 제외)</p></div>`;
+}
 function renderStandings() {
   const st = S.standings;
   const rec = record(S.games);
@@ -609,7 +623,8 @@ function renderStandings() {
       ${st.rows.map(r => `<tr class="${r.team === '키움' ? 'me' : ''}"><td>${r.rank}</td><td class="t"><span class="st-team">${r.team === '키움' ? '<img class="tlogo st-logo" src="icons/emblem.png" alt="">' : logoOf(r.team, 'tlogo st-logo')}${esc(r.team)}</span></td><td>${r.g}</td><td>${r.w}</td><td>${r.l}</td><td>${r.d}</td><td>${esc(r.pct)}</td><td>${esc(r.gb)}</td><td>${esc(r.streak || '')}</td></tr>`).join('')}
     </table>
     ${st.source ? `<p class="small muted">출처: ${esc(st.source)}</p>` : ''}
-  </div>`;
+  </div>
+  ${vsCard(st)}`;
 }
 
 /* ---------------- 선수 기록 ---------------- */
