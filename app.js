@@ -605,6 +605,9 @@ const ipNum = s => { const [a, b] = String(s).split(' '); let v = +a || 0; if (b
 const ipTxt = s => String(s).replace(' 1/3', '⅓').replace(' 2/3', '⅔').replace(/^0(?=[⅓⅔])/, '');
 const numOr = (x, d) => (x === '-' || x === '' || x == null ? d : +x);
 
+// 선수 사진: KBO 홈페이지 사진(94×118). 그 시즌 사진이 없으면 전 시즌, 그것도 없으면 이름 첫 글자
+const PHOTO = 'https://6ptotvmi5753.edge.naverncp.com/KBO_IMAGE/person/middle';
+const PHOTO_FALLBACK = "if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace(/\\/(\\d{4})\\//,(m,y)=>'/'+(y-1)+'/')}else{this.remove()}";
 function renderPlayers() {
   const P = S.players;
   if (!P?.hitters?.length && !P?.pitchers?.length) {
@@ -624,6 +627,7 @@ function renderPlayers() {
   const show = (p, k) => k === 'IP' ? ipTxt(p.IP) : String(p[k] ?? '-');
   const medals = ['gold', 'silver', 'bronze'];
   const no = p => p.no ? esc(p.no) : '-';
+  const face = (p, cls) => `<span class="${cls}"><img src="${PHOTO}/${P.season}/${esc(p.id)}.jpg" alt="" loading="lazy" onerror="${PHOTO_FALLBACK}"><i>${esc(p.name[0])}</i></span>`;
   const seasonNote = P.season !== SEASON ? `<p class="small muted" style="margin:0 2px 10px">※ ${P.season}시즌 기록이에요. ${SEASON}시즌이 개막하면 자동으로 바뀌어요.</p>` : '';
   $('#view').innerHTML = `
     <div class="ptabs"><button data-ptab="hit" class="${isHit ? 'on' : ''}">타자</button><button data-ptab="pit" class="${isHit ? '' : 'on'}">투수</button></div>
@@ -632,6 +636,7 @@ function renderPlayers() {
     <div class="podium">${list.slice(0, 3).map((p, i) => `
       <div class="medal-card ${medals[i]}"><span class="shine" aria-hidden="true"></span>
         <small>${medals[i].toUpperCase()}</small>
+        ${face(p, 'mface')}
         <b class="pname"><span class="num">#${no(p)}</span>${esc(p.name)}</b>
         <strong class="num">${esc(show(p, sort))}</strong><small>${sort}</small>
       </div>`).join('')}</div>
@@ -640,7 +645,7 @@ function renderPlayers() {
       <div class="prow">
         <div class="ptop">
           <span class="prank num ${i < 3 ? 'lead' : ''}">${i + 1}</span>
-          <span class="pno num">${no(p)}</span>
+          <span class="pface-wrap">${face(p, 'pface')}<span class="pno num">${no(p)}</span></span>
           <b class="pn">${esc(p.name)}</b><small class="muted">${p.G}G</small>
           <span class="pval"><b class="num">${esc(show(p, sort))}</b><small>${sort}</small></span>
         </div>
