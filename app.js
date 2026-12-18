@@ -647,6 +647,34 @@ function teamRank(p, k, isHit) {
   const v = q => isHit ? numOr(q[k], -1) : PIT_LOW.includes(k) ? -numOr(q[k], 99) : k === 'IP' ? ipNum(q.IP) : q[k];
   return `팀 ${1 + list.filter(q => v(q) > v(p)).length}위`;
 }
+// 최근 10경기 (최신 경기부터)
+function recentHtml(p, isHit) {
+  const R = p.recent || [];
+  if (!R.length) return '';
+  const sum = k => R.reduce((a, g) => a + (+g[k] || 0), 0);
+  let head;
+  if (isHit) {
+    const ab = sum('AB'), h = sum('H');
+    head = `${R.length}경기 <b class="num">${ab ? (h / ab).toFixed(3).replace(/^0/, '') : '-'}</b> · ${ab}타수 ${h}안타${sum('HR') ? ` · ${sum('HR')}홈런` : ''}${sum('RBI') ? ` · ${sum('RBI')}타점` : ''}`;
+  } else {
+    const ip = R.reduce((a, g) => a + ipNum(g.IP), 0), er = sum('ER');
+    const cnt = t => R.filter(g => g.res === t).length;
+    const wl = [['승', cnt('승')], ['패', cnt('패')], ['세', cnt('세')], ['홀', cnt('홀')]].filter(x => x[1]).map(([t, n]) => n + t).join(' ');
+    head = `${R.length}경기${wl ? ' ' + wl : ''} · ERA <b class="num">${ip ? (er * 9 / ip).toFixed(2) : '-'}</b> · ${sum('SO')}K`;
+  }
+  const row = g => {
+    const opp = `<span class="rg-date num">${esc(g.d.replace(/^0/, '').replace('.', '/').replace('/0', '/'))}</span>${logoOf(g.opp, 'tlogo rg-logo')}<span class="rg-opp">${g.home ? 'vs' : '@'} ${esc(g.opp)}</span>`;
+    if (isHit) {
+      const tags = [g.HR && `${g.HR > 1 ? g.HR : ''}홈런`, g['3B'] && '3루타', g['2B'] && `${g['2B'] > 1 ? g['2B'] : ''}2루타`, g.RBI && `${g.RBI}타점`, g.R && `${g.R}득점`, g.BB + g.HBP && `${g.BB + g.HBP}볼넷`, g.SB && `${g.SB}도루`, g.SO && `${g.SO}삼진`].filter(Boolean);
+      const cls = g.HR ? 'hr' : g.H >= 2 ? 'multi' : g.H ? 'hit' : '';
+      return `<div class="rg">${opp}<span class="rg-tags">${tags.slice(0, 3).map(t => `<i>${t}</i>`).join('')}</span><b class="rg-main num ${cls}">${g.H}<small>/${g.AB}</small></b></div>`;
+    }
+    const res = g.res ? `<span class="badge-res r-${{ 승: 'W', 패: 'L', 세: 'S', 홀: 'H' }[g.res] || 'x'}">${esc(g.res)}</span>` : '';
+    return `<div class="rg">${opp}${res}<span class="rg-tags"><i>${g.H}피안타</i><i>${g.SO}K</i>${g.BB ? `<i>${g.BB}볼넷</i>` : ''}</span><b class="rg-main num ${g.ER === 0 ? 'zero' : g.ER >= 4 ? 'bad' : ''}">${esc(ipTxt(g.IP))}<small>이닝 ${g.ER}자책</small></b></div>`;
+  };
+  return `<div class="sec"><div class="row between"><span class="lbl" style="margin:0">최근 10경기</span><span class="small muted">${head}</span></div>
+    <div class="rgs">${R.map(row).join('')}</div></div>`;
+}
 function openPlayer(id) { S.openPlayer = id; renderPlayerSheet(); }
 function closePlayer() { S.openPlayer = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
 function renderPlayerSheet() {
@@ -667,6 +695,7 @@ function renderPlayerSheet() {
       </div>
     </div>
     <div class="pkeys">${keys.map(k => `<div><small>${k}</small><b class="num">${esc(playerVal(p, k, isHit))}</b><em>${teamRank(p, k, isHit)}</em></div>`).join('')}</div>
+    ${recentHtml(p, isHit)}
     ${(isHit ? HIT_DETAIL : PIT_DETAIL).map(([title, items]) => `
       <div class="sec"><span class="lbl">${title}</span>
         <div class="pgrid">${items.map(([k, ko]) => `<div><small>${k}</small><b class="num">${esc(playerVal(p, k, isHit))}</b><em>${ko}</em></div>`).join('')}</div>

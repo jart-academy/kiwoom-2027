@@ -404,3 +404,23 @@ button.medal-card:active { transform: scale(.97); }
 .pgrid b { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .pgrid em { display: block; font-style: normal; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phead .sheet-title span.pno { color: #fff; margin-right: 0; letter-spacing: 0; }
+/* 선수 상세: 최근 10경기 */
+.rgs { margin-top: 8px; border-radius: 14px; background: var(--info); padding: 2px 10px; }
+.rg { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--line); min-height: 40px; }
+.rg:last-child { border-bottom: 0; }
+.rg-date { width: 38px; flex: none; font-size: 13px; color: var(--muted); }
+.rg-logo { width: 24px; height: 22px; flex: none; }
+[data-theme="dark"] .rg-logo { width: 22px; height: 22px; background: #fff; border-radius: 50%; padding: 2px; filter: none; }
+.rg-opp { flex: none; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.rg-tags { flex: 1; min-width: 0; display: flex; gap: 3px; justify-content: flex-end; overflow: hidden; }
+.rg-tags i { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 6px; background: var(--chip); border: 1px solid var(--chip-bd); white-space: nowrap; }
+.rg-main { flex: none; min-width: 44px; text-align: right; font-size: 19px; font-weight: 800; color: var(--muted); }
+.rg-main small { font-size: 12px; font-weight: 700; margin-left: 1px; }
+.rg-main.hit { color: var(--text, inherit); }
+.rg-main.multi { color: var(--bur); }
+.rg-main.hr { color: #fff; background: linear-gradient(160deg, var(--bur-hi), var(--bur)); border-radius: 8px; padding: 0 6px; }
+[data-theme="dark"] .rg-main.multi { color: #f3d68f; }
+.rg-main.zero { color: #1f8a55; } .rg-main.bad { color: #c8384a; }
+[data-theme="dark"] .rg-main.zero { color: #4fd18f; } [data-theme="dark"] .rg-main.bad { color: #ff7d8c; }
+.badge-res { flex: none; font-size: 11px; font-weight: 800; color: #fff; border-radius: 6px; padding: 0 5px; line-height: 17px; background: #7f8c8d; }
+.badge-res.r-W { background: #1f8a55; } .badge-res.r-L { background: #c8384a; } .badge-res.r-S, .badge-res.r-H { background: #2f6fb0; }

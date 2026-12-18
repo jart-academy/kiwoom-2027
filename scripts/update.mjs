@@ -191,6 +191,16 @@ async function roster() {
 }
 const rate = x => (x == null || x === '-' || x === '' ? '-' : String(x).replace(/^0(?=\.)/, ''));
 const int = x => +x || 0;
+// 선수 개인 페이지의 '최근 10경기' 표 → 최신 경기부터
+function recentGames(html, isHit) {
+  const t = [...html.matchAll(/<table[\s\S]*?<\/table>/g)].map(m => m[0]).find(x => x.includes('일자') && x.includes('상대'));
+  if (!t) return [];
+  const rows = [...t.matchAll(/<tr[\s\S]*?<\/tr>/g)].map(m => [...m[0].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(c => strip(c[1]).join(' ')))
+    .filter(c => /^\d{2}\.\d{2}$/.test(c[0]));
+  return rows.reverse().map(c => isHit
+    ? { d: c[0], home: c[1] === '홈', opp: c[2], PA: int(c[4]), AB: int(c[5]), R: int(c[6]), H: int(c[7]), '2B': int(c[8]), '3B': int(c[9]), HR: int(c[10]), RBI: int(c[11]), SB: int(c[12]), BB: int(c[14]), HBP: int(c[15]), SO: int(c[16]) }
+    : { d: c[0], home: c[1] === '홈', opp: c[2], res: c[3] || '', IP: c[6] || '0', TBF: int(c[5]), H: int(c[7]), HR: int(c[8]), BB: int(c[9]), SO: int(c[11]), R: int(c[12]), ER: int(c[13]) });
+}
 async function updatePlayers() {
   // 아직 시즌 기록이 없으면(개막 전) 가장 최근 시즌 기록을 보여 준다
   const first = await new AspPage('/Record/Player/HitterBasic/Basic1.aspx').open();
@@ -219,17 +229,19 @@ async function updatePlayers() {
     W: int(r.W), L: int(r.L), SV: int(r.SV), H: int(r.HLD), K: int(r.SO), WHIP: r.WHIP || '-',
     x: (q => ({ WPCT: rate(r.WPCT), HA: int(r.H), HR: int(r.HR), BB: int(r.BB), HBP: int(r.HBP), R: int(r.R), ER: int(r.ER),
       CG: int(q.CG), SHO: int(q.SHO), QS: int(q.QS), BSV: int(q.BSV), TBF: int(q.TBF), NP: int(q.NP), OAVG: rate(q.AVG), IBB: int(q.IBB), WP: int(q.WP), BK: int(q.BK) }))(P2.get(r.id) || {}) }));
-  // 지금 명단에 없는 선수(방출·은퇴 등)는 선수 개인 페이지에서 등번호를 가져온다
+  // 선수 개인 페이지: 최근 10경기 기록 + 명단에 없는 선수(방출·은퇴 등)의 등번호
   const prev = JSON.parse(await readFile(out('players.json'), 'utf8').catch(() => '{}'));
-  const prevNo = new Map([...(prev?.hitters || []), ...(prev?.pitchers || [])].filter(p => p.no).map(p => [p.id, p.no]));
-  for (const [list, kind] of [[hitters, 'Hitter'], [pitchers, 'Pitcher']]) {
-    for (const p of list.filter(x => !x.no)) {
-      try {
-        const html = await fetch(`${BASE}/Record/Player/${kind}Detail/Basic.aspx?playerId=${p.id}`).then(r => r.text());
-        p.no = html.match(/lblBackNo">No\.(\d+)/)?.[1] || prevNo.get(p.id) || '';
-      } catch { p.no = prevNo.get(p.id) || ''; }
-    }
-  }
+  const prevOf = new Map([...(prev?.hitters || []), ...(prev?.pitchers || [])].map(p => [p.id, p]));
+  const jobs = [...hitters.map(p => [p, 'Hitter']), ...pitchers.map(p => [p, 'Pitcher'])];
+  const one = async ([p, kind]) => {
+    const old = prevOf.get(p.id);
+    try {
+      const html = await fetch(`${BASE}/Record/Player/${kind}Detail/Basic.aspx?playerId=${p.id}`, { headers: UA }).then(r => r.text());
+      if (!p.no) p.no = html.match(/lblBackNo">No\.(\d+)/)?.[1] || old?.no || '';
+      p.recent = recentGames(html, kind === 'Hitter');
+    } catch { if (!p.no) p.no = old?.no || ''; p.recent = old?.recent || []; }
+  };
+  for (let k = 0; k < jobs.length; k += 4) await Promise.all(jobs.slice(k, k + 4).map(one));
   if (!hitters.length && !pitchers.length) throw new Error('선수 기록이 비어 있음');
   const data = { season, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', hitters, pitchers };
   await save('players.json', data, ['hitters', 'pitchers']);
