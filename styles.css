@@ -380,3 +380,27 @@ tr.me .st-logo { width: 24px; height: 24px; background: #fff; border-radius: 50%
 .pface { width: 42px; height: 42px; box-shadow: 0 0 0 1.5px rgba(243,214,143,.8), 0 3px 8px rgba(80,20,40,.18); }
 .pface i { font-size: 16px; }
 .pface-wrap .pno { position: absolute; right: -8px; bottom: -4px; min-width: 0; padding: 0 4px; font-size: 10.5px; line-height: 15px; border-radius: 6px; z-index: 2; }
+/* 선수 상세 */
+button.prow { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+button.prow:last-child { border-bottom: 0; }
+button.prow:active { background: var(--info); }
+button.medal-card { width: 100%; border: 0; font: inherit; cursor: pointer; }
+button.medal-card:active { transform: scale(.97); }
+.phead { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+.pface.big { width: 84px; height: 84px; flex: none; box-shadow: 0 0 0 2.5px rgba(243,214,143,.9), 0 8px 18px rgba(80,20,40,.25); }
+.pface.big i { font-size: 30px; }
+.phead .sheet-title { display: flex; align-items: center; gap: 8px; margin: 3px 0 2px; }
+.phead .sheet-title .pno { font-size: 15px; padding: 2px 8px; }
+.pkeys { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin-top: 16px; padding: 12px 6px; border-radius: 20px; color: #f6ece9;
+  background: linear-gradient(160deg, #6e1a3e, #3e0c22); border: 1.5px solid rgba(243,214,143,.6); box-shadow: 0 12px 24px rgba(60,10,30,.3), inset 0 1px 0 rgba(255,255,255,.15); }
+.pkeys div { text-align: center; min-width: 0; }
+.pkeys small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #e3c6cf; }
+.pkeys b { display: block; font-size: 26px; font-weight: 800; line-height: 1.15; color: #f3d68f; }
+.pkeys em { display: block; font-style: normal; font-size: 10.5px; color: #e3c6cf; min-height: 14px; }
+.pgrid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+.pgrid div { text-align: center; padding: 7px 2px 6px; border-radius: 12px; background: var(--info); min-width: 0; }
+.pgrid small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .04em; color: var(--bur); }
+[data-theme="dark"] .pgrid small { color: #f3d68f; }
+.pgrid b { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.pgrid em { display: block; font-style: normal; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phead .sheet-title span.pno { color: #fff; margin-right: 0; letter-spacing: 0; }

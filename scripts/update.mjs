@@ -196,22 +196,29 @@ async function updatePlayers() {
   const first = await new AspPage('/Record/Player/HitterBasic/Basic1.aspx').open();
   const seasons = first.options('ddlSeason').map(Number).filter(Boolean);
   const season = seasons.includes(SEASON) ? SEASON : Math.max(...seasons.filter(y => y <= SEASON));
-  const [h1, h2, run, p1, ros] = [
+  const [h1, h2, run, p1, p2, ros] = [
     await recordTable('/Record/Player/HitterBasic/Basic1.aspx', season),
     await recordTable('/Record/Player/HitterBasic/Basic2.aspx', season),
     await recordTable('/Record/Player/Runner/Basic.aspx', season),
     await recordTable('/Record/Player/PitcherBasic/Basic1.aspx', season),
+    await recordTable('/Record/Player/PitcherBasic/Basic2.aspx', season).catch(() => []),
     await roster(),
   ];
   const byId = rows => new Map(rows.map(r => [r.id, r]));
-  const B2 = byId(h2), RUN = byId(run), NO = new Map(ros.map(r => [r.id, r['등번호'] || '']));
+  const B2 = byId(h2), RUN = byId(run), P2 = byId(p2), NO = new Map(ros.map(r => [r.id, r['등번호'] || '']));
   const hitters = h1.map(r => {
     const b = B2.get(r.id) || {}, s = RUN.get(r.id) || {};
     return { id: r.id, no: NO.get(r.id) || '', name: r['선수명'], G: int(r.G), PA: int(r.PA), AVG: rate(r.AVG), HR: int(r.HR), RBI: int(r.RBI),
-      OBP: rate(b.OBP), SLG: rate(b.SLG), OPS: rate(b.OPS), SB: int(s.SB) };
+      OBP: rate(b.OBP), SLG: rate(b.SLG), OPS: rate(b.OPS), SB: int(s.SB),
+      // 상세 기록 (선수를 누르면 보이는 화면)
+      x: { AB: int(r.AB), R: int(r.R), H: int(r.H), '2B': int(r['2B']), '3B': int(r['3B']), TB: int(r.TB), SAC: int(r.SAC), SF: int(r.SF),
+        BB: int(b.BB), IBB: int(b.IBB), HBP: int(b.HBP), SO: int(b.SO), GDP: int(b.GDP), MH: int(b.MH), RISP: rate(b.RISP), PHBA: rate(b['PH-BA']),
+        CS: int(s.CS), SBP: s['SB%'] || '-' } };
   });
   const pitchers = p1.map(r => ({ id: r.id, no: NO.get(r.id) || '', name: r['선수명'], G: int(r.G), ERA: r.ERA || '-', IP: r.IP || '0',
-    W: int(r.W), L: int(r.L), SV: int(r.SV), H: int(r.HLD), K: int(r.SO), WHIP: r.WHIP || '-' }));
+    W: int(r.W), L: int(r.L), SV: int(r.SV), H: int(r.HLD), K: int(r.SO), WHIP: r.WHIP || '-',
+    x: (q => ({ WPCT: rate(r.WPCT), HA: int(r.H), HR: int(r.HR), BB: int(r.BB), HBP: int(r.HBP), R: int(r.R), ER: int(r.ER),
+      CG: int(q.CG), SHO: int(q.SHO), QS: int(q.QS), BSV: int(q.BSV), TBF: int(q.TBF), NP: int(q.NP), OAVG: rate(q.AVG), IBB: int(q.IBB), WP: int(q.WP), BK: int(q.BK) }))(P2.get(r.id) || {}) }));
   // 지금 명단에 없는 선수(방출·은퇴 등)는 선수 개인 페이지에서 등번호를 가져온다
   const prev = JSON.parse(await readFile(out('players.json'), 'utf8').catch(() => '{}'));
   const prevNo = new Map([...(prev?.hitters || []), ...(prev?.pitchers || [])].filter(p => p.no).map(p => [p.id, p.no]));
