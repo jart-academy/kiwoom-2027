@@ -314,7 +314,7 @@ function listItem(g) {
   return `<button class="gi" data-key="${esc(g.key)}">
     <span class="small muted" style="width:62px;flex:none">${fmtDate(g.date)}</span>
     <span class="ha ${g.home ? 'H' : 'A'}">${g.home ? '홈' : '원정'}</span>
-    <span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.movedTo ? ` → ${fmtDate(g.movedTo, false)} 순연` : ''}${g.from ? ' · 순연/추가' : ''}</span></span>
+    ${logoOf(g.opp, 'tlogo li-logo')}<span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.movedTo ? ` → ${fmtDate(g.movedTo, false)} 순연` : ''}${g.from ? ' · 순연/추가' : ''}</span></span>
     <span class="dots">${dotsOf(g.attend)}</span>
     <span class="small" style="min-width:34px;text-align:right">${score}</span>${res}
   </button>`;
