@@ -156,6 +156,40 @@ function render() {
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
   else if (S.openPlayer) renderPlayerSheet();
+  checkCelebrate();
+}
+
+// ── 승리 축하: 최근 승리 경기(어제·오늘)는 기기마다 한 번 자동으로 ──
+function checkCelebrate() {
+  if (!mascotOn() || document.querySelector('.party')) return;
+  const t = todayStr(), y = new Date(Date.now() + 9 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  const g = [...S.games].reverse().find(x => x.result === 'W' && (x.date === t || x.date === y));
+  if (!g) return;
+  const seen = JSON.parse(localStorage.getItem('celebrated') || '[]');
+  if (seen.includes(g.key)) return;
+  localStorage.setItem('celebrated', JSON.stringify([...seen, g.key].slice(-30)));
+  celebrate(g);
+}
+function celebrate(g) {
+  document.querySelector('.party')?.remove();
+  const went = g.attend.length ? g.attend.map(nameOf).join('·') + ' 직관 승리!' : '오늘도 히어로즈 최고!';
+  const colors = ['#f3d68f', '#c8457c', '#ffffff', '#e0a93a', '#8f2452'];
+  const bits = Array.from({ length: 46 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${colors[i % 5]};animation-delay:${(i % 12) * 0.09}s;animation-duration:${2.2 + (i % 7) * 0.25}s;--r:${(i % 2 ? 1 : -1) * (180 + i * 17)}deg;--x:${((i * 53) % 80) - 40}px"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = 'party'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '키움 승리 축하');
+  el.innerHTML = `<div class="confetti" aria-hidden="true">${bits}</div>
+    <div class="party-card">
+      <div class="burst" aria-hidden="true"></div>
+      <img class="party-m" src="icons/mascot/a2.webp" alt="턱돌이">
+      <div class="party-win">WIN!</div>
+      <div class="party-score num">${g.our != null ? `${g.our} : ${g.their}` : ''} <span>${esc(g.opp)}전</span></div>
+      <p>${esc(went)}</p>
+      <small>눌러서 닫기</small>
+    </div>`;
+  el.onclick = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 300); };
+  document.body.appendChild(el);
+  navigator.vibrate?.([60, 40, 60]);
+  setTimeout(() => el.isConnected && el.onclick(), 6000);
 }
 
 // 자동 업데이트가 멈췄는지: 하루 세 번 도니까 30시간 넘게 성공이 없으면 알린다
@@ -209,7 +243,7 @@ const mImg = (k, cls = '', alt = '') => mascotOn() ? `<img class="mascot ${cls}"
 const dayPose = (salt = 0) => { const d = new Date(); return POSES[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate() + salt) % POSES.length]; };
 const mPair = () => mascotOn() ? `<div class="mpair">${mImg('tuk', '', '턱돌이')}${mImg('dong', '', '동글이')}</div>` : '';
 const mEmpty = (pose = 'sd3') => mascotOn() ? `<img class="mascot empty-m" src="icons/mascot/${pose}.webp" alt="" aria-hidden="true" loading="lazy"><br>` : '';
-const RES_LINE = { W: ['a2', '턱돌이', '이겼다! 오늘도 히어로즈 최고!'], L: ['sd4', '동글이', '괜찮아요, 다음 경기에서 이겨요!'], D: ['sd1', '턱돌이', '끝까지 팽팽했던 승부!'] };
+const RES_LINE = { W: ['a2', '턱돌이', '이겼다! 오늘도 히어로즈 최고! (눌러서 축하 다시 보기)'], L: ['sd4', '동글이', '괜찮아요, 다음 경기에서 이겨요!'], D: ['sd1', '턱돌이', '끝까지 팽팽했던 승부!'] };
 
 function renderJoin() {
   const id = S.joining, me = id !== 'new' ? members().find(x => x.id === id) : null;
@@ -569,7 +603,7 @@ function renderSheet() {
       : g.src === 'manual' ? '<span class="tag manual">직접 입력</span>'
       : g.status === 'canceled' ? `<span class="tag">${g.auto ? 'KBO 발표 · ' : ''}${esc(g.auto?.reason || '우천취소')}</span>`
       : '<span class="small muted">아직 자동 결과가 없어요</span>'}</div>
-    ${g.result && mascotOn() ? `<div class="m-say res-${g.result}">${mImg(RES_LINE[g.result][0])}<p><b>${RES_LINE[g.result][1]}</b>${RES_LINE[g.result][2]}</p></div>` : ''}` : '';
+    ${g.result && mascotOn() ? `<div class="m-say res-${g.result}"${g.result === 'W' ? ` data-party="${esc(g.key)}" role="button" title="다시 축하하기"` : ''}>${mImg(RES_LINE[g.result][0])}<p><b>${RES_LINE[g.result][1]}</b>${RES_LINE[g.result][2]}</p></div>` : ''}` : '';
 
   const famLbl = upcoming ? '함께 가는 가족' : '직관한 가족';
   const nAtt = g.attend.length;
@@ -1089,6 +1123,8 @@ document.addEventListener('touchend', e => {
 
 document.addEventListener('click', async e => {
   if (swiped) { e.preventDefault(); return; }
+  const pt = e.target.closest('[data-party]');
+  if (pt) { const g = S.games.find(x => x.key === pt.dataset.party); if (g) celebrate(g); return; }
   if (e.target.closest('#sheet')) return S.openPlayer ? playerSheetClick(e) : sheetClick(e);
   const b = e.target.closest('button');
   if (!b) return;
