@@ -276,7 +276,15 @@ const mascotOn = () => prefs.mascot !== false;
 const mImg = (k, cls = '', alt = '') => mascotOn() ? `<img class="mascot ${cls}" src="icons/mascot/${k}.webp" alt="${alt}" aria-hidden="${alt ? 'false' : 'true'}" loading="lazy" decoding="async">` : '';
 // 홈 카드에는 카드 안에 쏙 들어가는 포즈만 (옆으로 넓은 a4·a5·a6 제외)
 const HERO_POSES = ['a1', 'a2', 'a3', 'a7', 'a8', 'sd1', 'sd2', 'sd3', 'sd4'];
-const dayPose = (salt = 0) => { const d = new Date(); return HERO_POSES[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate() + salt) % HERO_POSES.length]; };
+// 앱을 열 때마다(새로고침 포함) 새 포즈. 쓰는 동안은 그대로, 직전 포즈와는 겹치지 않게
+const OPEN_POSE = (() => {
+  const last = localStorage.getItem('lastPose');
+  const pool = HERO_POSES.filter(k => k !== last);
+  const k = pool[Math.floor(Math.random() * pool.length)];
+  localStorage.setItem('lastPose', k);
+  return k;
+})();
+const dayPose = () => OPEN_POSE;
 const mPair = () => mascotOn() ? `<div class="mpair">${mImg('tuk', '', '턱돌이')}${mImg('dong', '', '동글이')}</div>` : '';
 const mEmpty = (pose = 'sd3') => mascotOn() ? `<img class="mascot empty-m" src="icons/mascot/${pose}.webp" alt="" aria-hidden="true" loading="lazy"><br>` : '';
 const UMBRELLA = `<svg class="umb" viewBox="0 -58 100 192.8" aria-hidden="true"><g transform="translate(90 74) rotate(-20)"><g class="umb-top" transform="translate(0 -84)">
@@ -419,6 +427,7 @@ function renderSchedule() {
   const dated = S.games.filter(g => g.date);
   const rec = record(S.games);
   const next = dated.find(g => g.date >= t && g.status !== 'canceled' && g.status !== 'final');
+  S.nextKey = next?.key || null;
   const myRec = record(S.games.filter(g => g.attend.includes(S.me)));
   const tbd = S.games.filter(g => !g.date);
 
@@ -515,21 +524,29 @@ function renderSchedule() {
       <span>☔ 우천취소</span>
     </div>
   </div>
-  <div class="card"><h2>${m}월 경기 목록</h2><div class="list">${monthGames.map(listItem).join('')}</div></div>`;
+  <div class="card"><h2 class="lm-head"><span>${m}월 경기 목록</span>${monthTalk(m, mr, monthGames.length)}</h2><div class="list">${monthGames.map(listItem).join('')}</div></div>`;
   $('#view').innerHTML = html;
 }
 
+// 월 목록 머리말: 그달 성적에 맞춰 턱돌이·동글이가 한마디
+function monthTalk(m, r, n) {
+  if (!mascotOn() || !n) return '';
+  const rec = `${r.W}승 ${r.L}패${r.D ? ` ${r.D}무` : ''}`;
+  const [pose, txt] = !r.n ? ['sd3', `${n}경기, 파이팅!`]
+    : r.W >= r.L ? ['sd3', `${rec}! 좋아요`] : ['sd4', `${rec}, 힘내요!`];
+  return `<span class="lm-bub">${txt}</span>${mImg(pose, 'lm-peek')}`;
+}
 function listItem(g) {
   let res = '';
   if (g.result) res = `<span class="res ${g.result}">${RES_TXT[g.result]}</span>`;
   else if (g.status === 'canceled') res = `<span class="res R">☔</span>`;
   const score = g.our != null ? `${g.our}:${g.their}` : '';
-  return `<button class="gi" data-key="${esc(g.key)}">
-    <span class="small muted" style="width:62px;flex:none">${fmtDate(g.date)}</span>
+  const isNext = g.key === S.nextKey;
+  return `<button class="gi${isNext ? ' nextg' : ''}" data-key="${esc(g.key)}">${isNext ? '<span class="nx-tag">NEXT</span>' : ''}
+    <span class="small muted" style="width:56px;flex:none">${fmtDate(g.date)}</span>
     <span class="ha ${g.home ? 'H' : 'A'}">${g.home ? '홈' : '원정'}</span>
-    ${logoOf(g.opp, 'tlogo li-logo')}<span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.movedTo ? ` → ${fmtDate(g.movedTo, false)} 순연` : ''}${g.from ? ' · 순연/추가' : ''}</span></span>
-    <span class="dots">${dotsOf(g.attend)}</span>
-    <span class="small" style="min-width:34px;text-align:right">${score}</span>${res}
+    ${logoOf(g.opp, 'tlogo li-logo')}<span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.movedTo ? ` → ${fmtDate(g.movedTo, false)} 순연` : ''}${g.from ? ' · 순연/추가' : ''}</span></span>${g.attend.length ? `<span class="dots in">${dotsOf(g.attend)}</span>` : ''}
+    <span class="small" style="min-width:34px;text-align:right">${score}</span>${res}${isNext ? mImg('a2', 'nx-m') : ''}
   </button>`;
 }
 
