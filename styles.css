@@ -550,9 +550,13 @@ button.medal-card:active { transform: scale(.97); }
 @keyframes peek { 0%, 70%, 100% { transform: translateY(0) rotate(0); } 78% { transform: translateY(-4px) rotate(-5deg); } 86% { transform: translateY(-2px) rotate(4deg); } }
 @media (prefers-reduced-motion: reduce) { .header-m { animation: none; } }
 .top .top-row, .top .sync { z-index: 1; }
-.top .sync { padding-right: 64px; }
-@media (min-width: 600px) { .header-m { right: calc(50% - 280px + 16px); } }
+.top .sync { padding-right: 112px; }
+@media (min-width: 600px) { .header-m { right: calc(50% - 280px + 16px); } .header-m.dong { right: calc(50% - 280px + 64px); } }
 [data-mascot="off"] .header-m { display: none; }
 [data-mascot="off"] .top .sync { padding-right: 0; }
 .linkbtn { display: block; margin: 14px auto 0; background: none; border: 0; padding: 8px; font-size: 13.5px; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .linkbtn.danger { color: var(--lose); }
+/* 헤더 동글이: 턱돌이 왼쪽, 엇갈려 움직이기 */
+.header-m.dong { right: 64px; bottom: -14px; height: 58px; animation-delay: 2.5s; }
+.top .sync:not(.warn) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .sync { padding-right: 106px; }

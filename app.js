@@ -161,6 +161,7 @@ function render() {
 const STALE_H = 30;
 const JOB_NAME = { results: '경기 결과', standings: '순위', players: '선수 기록', box: '박스스코어', push: '알림 보내기' };
 const hoursSince = t => t ? (Date.now() - new Date(t)) / 36e5 : Infinity;
+const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const shortTime = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 function staleText() {
   const u = S.upd;
@@ -173,9 +174,9 @@ function staleText() {
 function syncText() {
   const st = store.status;
   const at = S.upd?.checkedAt || S.auto?.updatedAt;
-  const up = at ? ` · KBO 확인 ${shortTime(at)}` : '';
+  const up = at ? ` · KBO ${hm(at)}` : '';
   if (st === 'local') return '📱 이 기기에만 저장 중' + up;
-  if (st === 'synced') return '☁️ 가족 공유 동기화됨' + up;
+  if (st === 'synced') return '☁️ 가족 공유 중' + up;
   if (st === 'offline') return '📴 오프라인 — 연결되면 자동 동기화' + up;
   if (st === 'connecting') return '연결 중…';
   if (st === 'login') return '로그인이 필요해요';
