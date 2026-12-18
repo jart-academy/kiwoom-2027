@@ -554,3 +554,5 @@ button.medal-card:active { transform: scale(.97); }
 @media (min-width: 600px) { .header-m { right: calc(50% - 280px + 16px); } }
 [data-mascot="off"] .header-m { display: none; }
 [data-mascot="off"] .top .sync { padding-right: 0; }
+.linkbtn { display: block; margin: 14px auto 0; background: none; border: 0; padding: 8px; font-size: 13.5px; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.linkbtn.danger { color: var(--lose); }

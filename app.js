@@ -222,7 +222,8 @@ function renderJoin() {
     <div class="pal">${[...Array(PALETTE).keys()].map(i => `<button class="m${i} ${i === S.joinColor ? 'on' : ''} ${used.includes(i) ? 'used' : ''}" data-color="${i}" aria-label="색 ${i + 1}"></button>`).join('')}</div>
     <p class="small muted">흐린 색은 다른 가족이 쓰고 있어요. 달력 점·직관 기록에 이 색이 쓰여요.</p>
     <p class="small" id="joinErr" style="color:var(--lose)"></p>
-    <div class="btnrow"><button class="btn line" id="joinCancel">취소</button><button class="btn" id="joinOk">${me ? '저장' : '참여하기'}</button></div></div>`;
+    <div class="btnrow"><button class="btn line" id="joinCancel">취소</button><button class="btn" id="joinOk">${me ? '저장' : '참여하기'}</button></div>
+    ${me && members().length > 1 ? `<button class="linkbtn danger" id="joinDel">${esc(me.name)} 가족에서 빼기</button>` : ''}</div>`;
   const inp = $('#joinName');
   inp.oninput = () => { S.joinName = inp.value; $('.join-prev b').textContent = inp.value || ' '; $('.join-prev .av').textContent = [...inp.value.trim()][0] || '?'; };
   if (!me) inp.focus();
@@ -237,6 +238,19 @@ async function joinSave() {
   all[newId] = { ...(all[newId] || { order: Math.max(-1, ...Object.values(all).map(x => x.order ?? 0)) + 1 }), name, color: S.joinColor };
   await save({ members: all }, id === 'new' ? `${name}님, 환영해요!` : '저장했어요');
   if (id === 'new') { S.me = newId; localStorage.setItem('me', newId); }
+  S.joining = null; S.joinName = null; S.joinColor = null; render();
+}
+async function joinDelete() {
+  const id = S.joining, m = members().find(x => x.id === id);
+  if (!m || members().length <= 1) return;
+  const n = S.games.filter(g => g.attend.includes(id)).length;
+  if (!confirm(`${m.name}님을 가족에서 뺄까요?${n ? `\n${m.name}님의 직관 체크 ${n}경기도 함께 지워져요.` : ''}`)) return;
+  // 기본 3명만 쓰던 상태면 남는 사람들을 먼저 저장해 둔다
+  const all = store.data.members ? {} : Object.fromEntries(members().filter(x => x.id !== id).map(x => [x.id, { name: x.name, color: x.color, order: x.order ?? 0 }]));
+  const g = {};
+  for (const [k, v] of Object.entries(store.data.g || {})) if (v?.attend && id in v.attend) g[k] = { attend: { [id]: null } };
+  await save({ members: { ...all, [id]: null }, g, fav: { [id]: null } }, `${m.name}님을 가족에서 뺐어요`);
+  if (S.me === id) { S.me = null; localStorage.removeItem('me'); }
   S.joining = null; S.joinName = null; S.joinColor = null; render();
 }
 function familyCards() {
@@ -1083,6 +1097,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'meBtn') { S.me = null; return render(); }
   if (b.dataset.join) { S.joining = b.dataset.join; S.joinName = null; S.joinColor = null; window.scrollTo(0, 0); return render(); }
   if (b.dataset.color) { S.joinColor = +b.dataset.color; return renderJoin(); }
+  if (b.id === 'joinDel') return joinDelete();
   if (b.id === 'joinCancel') { S.joining = null; return render(); }
   if (b.id === 'joinOk') return joinSave();
   if (b.id === 'invShare') return shareInvite();
