@@ -1470,8 +1470,8 @@ addEventListener('popstate', () => {
 });
 let swipe = null, swiped = false;
 // 화면 좌우 스와이프: 탭 안에서 넘길 게 있으면 그걸 넘기고(일정 월 · 선수 타자↔투수 · 소식 기사↔구단 소식),
-// 끝에 닿았거나 넘길 게 없는 탭이면 아래 탭(일정·직관·선수·순위·소식·설정)으로 넘어간다
-const TAB_SEQ = ['schedule', 'stats', 'players', 'standings', 'news', 'settings'];
+// 끝에 닿았거나 넘길 게 없는 탭이면 아래 탭(일정·선수·순위·소식·직관·설정)으로 넘어간다
+const TAB_SEQ = ['schedule', 'players', 'standings', 'news', 'stats', 'settings'];
 function goTab(to, dir) {
   if (!TAB_SEQ.includes(to) || to === S.tab) return;
   if (to === 'schedule') S.month = null;  // 일정 탭에 들어오면 이번 달부터
