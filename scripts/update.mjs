@@ -17,8 +17,9 @@ async function save(file, data, key) {
   await writeFile(out(file), JSON.stringify(data, null, 1) + '\n');
 }
 
-async function fetchMonth(month) {
-  const body = new URLSearchParams({ leId: '1', srIdList: '0', seasonId: String(SEASON), gameMonth: String(month).padStart(2, '0'), teamId: TEAM_ID });
+// sr: '0' 정규시즌, '1' 시범경기
+async function fetchMonth(month, sr = '0') {
+  const body = new URLSearchParams({ leId: '1', srIdList: sr, seasonId: String(SEASON), gameMonth: String(month).padStart(2, '0'), teamId: TEAM_ID });
   const r = await fetch(`${BASE}/ws/Schedule.asmx/GetScheduleList`, {
     method: 'POST', body,
     headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Referer: `${BASE}/Schedule/Schedule.aspx` },
@@ -106,8 +107,12 @@ async function updateResults() {
   }
   const prev = JSON.parse(await readFile(out('results.json'), 'utf8').catch(() => '{}'));
   if (published) await addStarters(all, prev.games);
-  const data = { season: SEASON, updatedAt: nowIso(), published, source: 'KBO 공식 홈페이지', games: published ? all : prev.games || [] };
-  await save('results.json', data, 'games');
+  // 시범경기 (2~3월). 성적·직관 기록에는 넣지 않고 일정만 보여 준다
+  const pre = [];
+  for (const m of [2, 3]) { const rows = await fetchMonth(m, '1').catch(() => null); if (rows) pre.push(...parseRows(rows)); }
+  const data = { season: SEASON, updatedAt: nowIso(), published, source: 'KBO 공식 홈페이지', games: published ? all : prev.games || [], pre: pre.length ? pre : prev.pre || [] };
+  await save('results.json', data, ['games', 'pre']);
+  console.log(`results: 시범경기 ${pre.length}경기${pre.length ? '' : ' (미공개)'}`);
   const f = all.filter(g => g.status === 'final');
   console.log(`results: ${published ? '' : '(시즌 일정 미공개) '}${all.length}경기, 종료 ${f.length}, 취소 ${all.filter(g => g.status === 'canceled').length}`);
 }

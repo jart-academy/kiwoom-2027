@@ -483,7 +483,9 @@ function renderSchedule() {
           <div class="eyebrow gold">${opener ? `OPENING DAY · ${SEASON} 개막전` : 'NEXT GAME'}${next.home ? ' · 고척 홈' : ' · 원정'}</div>
           <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
-          ${opener ? `<div class="hero-sp">🎉 ${dd > 13 ? `약 <b>${Math.round(dd / 7)}주</b> 뒤 개막!` : '곧 개막!'} 직관 계획 세워 볼까요?</div>` : ''}
+          ${opener ? (() => { const np = preGames().find(g => g.date >= t && g.status === 'scheduled');
+            return np ? `<div class="hero-sp">⚾ 시범경기 <b>${fmtDate(np.date)}</b> ${np.home ? 'vs' : '@'} ${esc(np.opp)}${np.time ? ' ' + esc(np.time) : ''} · ${esc(np.venue)}</div>`
+              : `<div class="hero-sp">🎉 ${dd > 13 ? `약 <b>${Math.round(dd / 7)}주</b> 뒤 개막!` : '곧 개막!'} 직관 계획 세워 볼까요?</div>`; })() : ''}
           ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
         <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>${mImg(dayPose(), 'hero-m')}</div>
@@ -518,8 +520,10 @@ function renderSchedule() {
   const m = S.month;
   const mm = String(m).padStart(2, '0');
   const monthGames = dated.filter(g => g.date.slice(5, 7) === mm);
-  const byDate = {};
+  const byDate = {}, preBy = {};
   for (const g of monthGames) (byDate[g.date] ||= []).push(g);
+  const monthPre = preGames().filter(g => g.date.slice(5, 7) === mm);
+  for (const g of monthPre) preBy[g.date] ||= g;
   const mr = record(monthGames);
   const first = new Date(`${SEASON}-${mm}-01T00:00:00`).getDay();
   const days = new Date(SEASON, m, 0).getDate();
@@ -531,6 +535,12 @@ function renderSchedule() {
     const w = (first + d - 1) % 7;
     const cls = [w === 0 ? 'sun' : w === 6 ? 'sat' : '', ds === t ? 'today' : '', ds < t ? 'past' : ''];
     const gs = byDate[ds];
+    if (!gs && preBy[ds]) {
+      const g = preBy[ds];
+      const badge = g.result ? `<span class="badge ${g.result}">${RES_TXT[g.result]}</span>` : g.status === 'canceled' ? '<span class="badge R">☔</span>' : '';
+      cells += `<div class="cell pre ${cls.join(' ')}"><span class="d">${d}</span>${badge || '<span class="ptag">시범</span>'}${logoOf(g.opp)}<span class="opp">${esc(g.opp)}</span></div>`;
+      continue;
+    }
     if (!gs) {
       let note = '';
       if (ds >= ALLSTAR_BREAK[0] && ds <= ALLSTAR_BREAK[1]) note = '올스타<br>휴식기';
@@ -561,9 +571,10 @@ function renderSchedule() {
       <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
       <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
       ${memberIds().map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(nameOf(x))}</span>`).join('')}
-      <span>☔ 우천취소</span>
+      <span>☔ 우천취소</span>${monthPre.length ? '<span><i class="pre-i"></i>시범경기</span>' : ''}
     </div>
   </div>
+  ${monthPre.length ? `<div class="card"><h2>${m}월 시범경기 <span class="muted small">${monthPre.length}경기 · 성적·직관 기록엔 안 들어가요</span></h2><div class="list">${monthPre.map(preItem).join('')}</div></div>` : ''}
   <div class="card"><h2 class="lm-head"><span>${m}월 경기 목록</span>${monthTalk(m, mr, monthGames.length)}</h2><div class="list">${monthGames.map(listItem).join('')}</div></div>`;
   $('#view').innerHTML = html;
 }
@@ -623,6 +634,17 @@ async function openRecap() {
     document.body.appendChild(el);
   } catch (e) { toast('카드 만들기 실패: ' + e.message); }
   finally { if (btn) { btn.disabled = false; btn.textContent = '🎴 결산 카드 만들기'; } }
+}
+// 시범경기: data/results.json 의 pre. 성적·직관 기록에는 안 들어가고 일정·결과만 보여 준다
+const preGames = () => (S.auto?.pre || []).map(a => ({ ...a, result: a.status === 'final' ? (a.our > a.their ? 'W' : a.our < a.their ? 'L' : 'D') : null }));
+function preItem(g) {
+  const res = g.result ? `<span class="res ${g.result}">${RES_TXT[g.result]}</span>` : g.status === 'canceled' ? '<span class="res R">☔</span>' : '';
+  return `<div class="gi pre">
+    <span class="small muted" style="width:56px;flex:none">${fmtDate(g.date)}</span>
+    <span class="ha P">시범</span>
+    ${logoOf(g.opp, 'tlogo li-logo')}<span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.time && !g.result ? ' · ' + esc(g.time) : ''}</span></span>
+    <span class="small" style="min-width:34px;text-align:right">${g.our != null ? `${g.our}:${g.their}` : ''}</span>${res}
+  </div>`;
 }
 function listItem(g) {
   let res = '';

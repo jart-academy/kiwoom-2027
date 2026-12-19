@@ -751,3 +751,10 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 .nsheet .btn.naver b { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 5px; background: #fff; color: #03c75a; font-weight: 900; font-size: 13px; }
 .nsheet .nlink { color: var(--muted); font-weight: 700; margin-left: 4px; }
 .nsheet .btn.naver { white-space: nowrap; }
+/* 시범경기 */
+.ha.P { color: #6b5a2e; background: #f6ecd2; border: 1px dashed #c9a85a; }
+.cell.pre { border: 1px dashed #c9a85a !important; background: #fbf6e8 !important; }
+.cell.pre .ptag { position: absolute; top: 3px; right: 3px; font-size: 9px; font-weight: 800; color: #9a7a2e; }
+.cell.pre .tlogo, .cell.pre img { opacity: .8; }
+.legend .pre-i { background: #fbf6e8; border: 1px dashed #c9a85a; }
+.gi.pre { cursor: default; }
