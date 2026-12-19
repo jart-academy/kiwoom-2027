@@ -1025,13 +1025,21 @@ function renderNewsSheet() {
     ${(() => { const f = newsFavs(x.t + ' ' + (x.sum || '')); return f.length ? `<div class="small" style="margin-top:8px">${f.map(p => `<span class="ntag star" style="margin:0 6px 0 0">★ ${esc(p.name)}</span>`).join('')}응원 선수가 나오는 기사예요</div>` : ''; })()}
     <div class="sec btnrow">
       <button class="btn line" id="closeNews">닫기</button>
-      ${club || x.naver ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${x.naver ? '네이버 뉴스로 보기 ↗' : '원문 보기 ↗'}</a>`
+      ${club || x.naver ? `<a class="btn" href="${esc(x.naver ? x.url : readerUrl(x.url))}" target="_blank" rel="noopener">${x.naver ? '네이버 뉴스로 보기 ↗' : '원문 보기 ↗'}</a>`
         : `<a class="btn naver" href="https://m.search.naver.com/search.naver?where=m_news&sm=mtb_jum&query=${encodeURIComponent('"' + x.t.slice(0, 40) + '"')}" target="_blank" rel="noopener"><b>N</b> 네이버에서 보기</a>`}
     </div>
     ${club || x.naver ? '' : `<p class="small muted" style="margin:10px 0 0">네이버 검색에서 같은 기사를 찾아 <b>네이버뉴스</b>를 누르면 광고 적은 화면으로 읽을 수 있어요.
-      <a class="nlink" href="${esc(x.url)}" target="_blank" rel="noopener">언론사 원문 보기 ↗</a></p>`}
+      <a class="nlink" href="${esc(readerUrl(x.url))}" target="_blank" rel="noopener">언론사 원문 보기 ↗</a></p>`}
+    ${!x.naver && (IS_ANDROID || IN_SAMSUNG) ? `<p class="small muted" style="margin:6px 0 0">📖 원문은 삼성 인터넷으로 열려요. 주소창 옆 <b>읽기 모드</b> 아이콘을 누르면 광고 없이 볼 수 있어요.</p>` : ''}
   </div>`;
   sheet.hidden = false;
+}
+const IS_ANDROID = /Android/i.test(navigator.userAgent), IN_SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent);
+// 안드로이드: 원문을 삼성 인터넷으로 열기(없으면 기본 브라우저로)
+function readerUrl(url) {
+  if (!IS_ANDROID || IN_SAMSUNG || !/^https?:\/\//.test(url)) return url;
+  const scheme = url.split(':')[0];
+  return `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=${scheme};package=com.sec.android.app.sbrowser;S.browser_fallback_url=${encodeURIComponent(url)};end`;
 }
 function closeNews() { S.openNews = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
 function newsSheetClick(e) {
