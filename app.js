@@ -1165,7 +1165,7 @@ function renderPlayers() {
   const no = p => p.no ? esc(p.no) : '-';
   const face = (p, cls) => faceOf(p, cls, P.season);
   const seasonNote = P.season !== SEASON ? `<p class="small muted" style="margin:0 2px 10px">※ ${P.season}시즌 기록이에요. ${SEASON}시즌이 개막하면 자동으로 바뀌어요.</p>` : '';
-  $('#view').innerHTML = `
+  $('#view').innerHTML = `<div class="pswipe ${S.slide || ''}">
     <div class="ptabs"><button data-ptab="hit" class="${isHit ? 'on' : ''}">타자</button><button data-ptab="pit" class="${isHit ? '' : 'on'}">투수</button></div>
     <div class="fav-head"><b>우리 응원 선수</b></div>
     ${favStrip()}
@@ -1191,7 +1191,7 @@ function renderPlayers() {
       </button>`).join('')}
     </div>
     ${othersHtml(isHit)}
-    <p class="small muted" style="text-align:center">출처: ${esc(P.source || 'KBO 공식 홈페이지')}</p>`;
+    <p class="small muted" style="text-align:center">출처: ${esc(P.source || 'KBO 공식 홈페이지')}</p></div>`;
 }
 
 /* ---------------- 설정 ---------------- */
@@ -1291,17 +1291,32 @@ function goMonth(m) {
   render(); S.slide = null;
   document.querySelector('.months .on')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
 }
+function goPTab(to) {
+  const from = S.pTab === 'pit' ? 'pit' : 'hit';
+  if (from === to) return;
+  S.pTab = to; S.pSort = null; S.slide = to === 'pit' ? 'from-r' : 'from-l';
+  render(); S.slide = null;
+}
 let swipe = null, swiped = false;
 document.addEventListener('touchstart', e => {
   const t = e.touches[0];
-  swipe = e.touches.length === 1 && S.tab === 'schedule' && !S.openKey && e.target.closest('.swipe') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  const sched = S.tab === 'schedule' && !S.openKey && e.target.closest('.swipe');
+  // 선수 탭: 화면 아무 데나 좌우로 밀면 타자 ↔ 투수 (옆으로 넘기는 응원 선수·정렬 줄은 제외)
+  const play = S.tab === 'players' && !S.openPlayer && e.target.closest('#view') && !e.target.closest('.favs, .psorts');
+  swipe = e.touches.length === 1 && (sched || play) ? { x: t.clientX, y: t.clientY, at: Date.now(), tab: S.tab } : null;
 }, { passive: true });
 document.addEventListener('touchend', e => {
   if (!swipe) return;
   const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
   const ok = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.at < 800;
-  swipe = null;
+  const sw = swipe; swipe = null;
   if (!ok) return;
+  if (sw.tab === 'players') {
+    const to = dx < 0 ? 'pit' : 'hit';
+    if ((S.pTab === 'pit' ? 'pit' : 'hit') === to) return;
+    swiped = true; setTimeout(() => { swiped = false; }, 400);
+    return goPTab(to);
+  }
   const i = MONTH_SEQ.indexOf(S.month) + (dx < 0 ? 1 : -1);
   if (i < 0 || i >= MONTH_SEQ.length) return;
   swiped = true; setTimeout(() => { swiped = false; }, 400);  // 넘기면서 칸이 눌리지 않게
@@ -1342,7 +1357,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.sf) { S.statFilter = b.dataset.sf; return render(); }
   if (b.dataset.recap) { S.recapSel = b.dataset.recap; return render(); }
   if (b.id === 'recapMake') return openRecap();
-  if (b.dataset.ptab) { S.pTab = b.dataset.ptab; S.pSort = null; return render(); }
+  if (b.dataset.ptab) return goPTab(b.dataset.ptab);
   if (b.dataset.psort) { S.pSort = b.dataset.psort; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
   if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }

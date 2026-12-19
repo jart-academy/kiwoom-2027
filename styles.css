@@ -703,3 +703,8 @@ button.medal-card:active { transform: scale(.97); }
 .prof div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: baseline; }
 .prof small { color: var(--muted); }
 .prof b { font-weight: 600; font-size: 14px; }
+/* 선수 탭: 좌우로 밀어 타자 ↔ 투수 */
+.pswipe { touch-action: pan-y; }
+.pswipe.from-r { animation: slideR .28s ease-out; }
+.pswipe.from-l { animation: slideL .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .pswipe.from-r, .pswipe.from-l { animation: none; } }
