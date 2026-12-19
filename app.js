@@ -1077,7 +1077,7 @@ function renderNews() {
   const list = tab === 'club' ? club : media;
   $('#view').innerHTML = `
     ${media.length ? `<div class="ptabs"><button data-ntab="media" class="${tab === 'media' ? 'on' : ''}">기사</button><button data-ntab="club" class="${tab === 'club' ? 'on' : ''}">구단 소식</button></div>` : '<div class="fav-head"><b>구단 소식</b></div>'}
-    <div class="card nlist">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
+    <div class="card nlist pswipe ${S.slide || ''}">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
     <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : (media[0]?.naver ? '출처: 네이버 뉴스' : '출처: 각 언론사') + ' · 누르면 미리보기가 열려요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
 }
 
@@ -1439,13 +1439,31 @@ function goPTab(to) {
   S.pTab = to; S.pSort = null; S.slide = to === 'pit' ? 'from-r' : 'from-l';
   render(); S.slide = null;
 }
+// 폰 뒤로가기 = 열려 있는 시트(기사·경기·선수) 닫기
+let sheetHist = false;
+new MutationObserver(() => {
+  const open = !$('#sheet').hidden;
+  if (open && !sheetHist) { history.pushState({ sheet: 1 }, ''); sheetHist = true; }
+  else if (!open && sheetHist) { sheetHist = false; history.back(); }
+}).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
+addEventListener('popstate', () => {
+  if (!sheetHist || $('#sheet').hidden) return;
+  sheetHist = false;
+  if (S.openNews) return closeNews();
+  if (S.openPlayer) return closePlayer();
+  const g = S.openKey && S.games.find(x => x.key === S.openKey);
+  if (g) return saveMemoAndClose(g);
+  closeSheet();
+});
 let swipe = null, swiped = false;
 document.addEventListener('touchstart', e => {
   const t = e.touches[0];
   const sched = S.tab === 'schedule' && !S.openKey && e.target.closest('.swipe');
   // 선수 탭: 화면 아무 데나 좌우로 밀면 타자 ↔ 투수 (옆으로 넘기는 응원 선수·정렬 줄은 제외)
   const play = S.tab === 'players' && !S.openPlayer && e.target.closest('#view') && !e.target.closest('.favs, .psorts');
-  swipe = e.touches.length === 1 && (sched || play) ? { x: t.clientX, y: t.clientY, at: Date.now(), tab: S.tab } : null;
+  // 소식 탭: 기사 ↔ 구단 소식
+  const news = S.tab === 'news' && !S.openNews && S.news?.media?.length && e.target.closest('#view');
+  swipe = e.touches.length === 1 && (sched || play || news) ? { x: t.clientX, y: t.clientY, at: Date.now(), tab: S.tab } : null;
 }, { passive: true });
 document.addEventListener('touchend', e => {
   if (!swipe) return;
@@ -1453,6 +1471,12 @@ document.addEventListener('touchend', e => {
   const ok = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.at < 800;
   const sw = swipe; swipe = null;
   if (!ok) return;
+  if (sw.tab === 'news') {
+    const to = dx < 0 ? 'club' : 'media';
+    if ((S.nTab === 'club' ? 'club' : 'media') === to) return;
+    swiped = true; setTimeout(() => { swiped = false; }, 400);
+    S.nTab = to; S.slide = to === 'club' ? 'from-r' : 'from-l'; render(); S.slide = null; return;
+  }
   if (sw.tab === 'players') {
     const to = dx < 0 ? 'pit' : 'hit';
     if ((S.pTab === 'pit' ? 'pit' : 'hit') === to) return;
