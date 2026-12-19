@@ -543,12 +543,38 @@ async function googleNews() {
   if (!items.length) console.log('news: 기사 RSS 비어 있음', xml.slice(0, 120));
   return items.sort((a, b) => b.ts - a.ts).slice(0, 30).map(({ ts, ...x }) => x);
 }
+// 기사마다 네이버 모바일 뉴스 검색 맨 위 결과의 네이버뉴스 주소를 찾아 둔다(링크만 저장, 본문은 저장 안 함).
+// 앱의 '네이버에서 보기'가 검색 화면 대신 기사로 바로 열린다. 못 찾으면 앱은 검색 화면으로 연다.
+async function naverLinks(items, prev) {
+  const old = new Map((prev || []).map(x => [x.id, x]));
+  const MUA = { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36', 'Accept-Language': 'ko-KR,ko;q=0.9' };
+  let tried = 0, found = 0, err = '';
+  const one = async x => {
+    if (x.naver) return;
+    const o = old.get(x.id);
+    if (o && 'nv' in o) { x.nv = o.nv; return; }
+    tried++;
+    try {
+      const q = encodeURIComponent(`"${x.t.slice(0, 40)}"`);
+      const r = await fetch(`https://m.search.naver.com/search.naver?where=m_news&sm=mtb_jum&query=${q}`, { headers: MUA, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) { err = 'HTTP ' + r.status; return; }
+      const html = await r.text();
+      const m = html.match(/https?:\/\/(?:n\.news\.naver\.com\/(?:mnews\/)?article\/\d+\/\d+|m\.sports\.naver\.com\/[a-z]+\/article\/\d+\/\d+|m\.entertain\.naver\.com\/article\/\d+\/\d+)/);
+      x.nv = m ? m[0] : '';
+      if (m) found++;
+    } catch (e) { err = e.message; }
+  };
+  for (let k = 0; k < items.length; k += 4) await Promise.all(items.slice(k, k + 4).map(one));
+  console.log(`news: 네이버 링크 새로 ${tried}개 찾기 → ${found}개 찾음${err ? ' (오류: ' + err + ')' : ''}`);
+  return items;
+}
 async function mediaNews(prev) {
   let list = await naverNews().catch(e => { console.log('news: 네이버 실패', e.message); return []; });
   if (list.length) console.log(`news: 네이버 기사 ${list.length}개`);
   if (list.length < 5) { list = await bingNews().catch(e => { console.log('news: 빙 실패', e.message); return []; }); console.log(`news: 빙 기사 ${list.length}개`); }
   if (list.length < 5) list = await googleNews().catch(e => { console.log('news: 구글 실패', e.message); return []; });
   await enrich(list, prev);
+  await naverLinks(list, prev);
   console.log(`news: 요약 ${list.filter(x => x.sum).length}개 · 사진 ${list.filter(x => x.img).length}개`);
   return list;
 }
