@@ -116,6 +116,7 @@ const store = new Store(() => {
     if (store.data.invite !== store.pendingInvite) store.patch({ invite: store.pendingInvite }).catch(() => {});
     store.pendingInvite = null;
   }
+  claimOwner();
   recompute(); render();
 });
 
@@ -152,8 +153,9 @@ function render() {
   if (stale) $('#syncBar').textContent = '⚠️ ' + stale;
   if (store.status === 'login') return renderLogin();
   if (store.status === 'connecting' && !store.data.members) return $('#view').innerHTML = `<div class="card"><div class="empty">${mEmpty('sd3')}기록을 불러오는 중이에요…</div></div>`;
-  if (S.joining) return renderJoin();
-  if (!S.me || !memberIds().includes(S.me)) { if (!members().length) S.joining = 'new'; else return renderWho(); }
+  // 명단이 비었으면 바로 이름 등록 (데이터가 늦게 와서 명단이 생기면 원래 화면으로)
+  if (S.autoJoin && members().length) { S.autoJoin = false; if (S.joining === 'new' && !S.joinName) S.joining = null; }
+  if (!S.me || !memberIds().includes(S.me)) { if (!members().length) { S.joining = 'new'; S.autoJoin = true; } else if (!S.joining) return renderWho(); }
   if (S.joining) return renderJoin();
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
@@ -263,6 +265,15 @@ function members() {
   return Object.entries(m).map(([id, x]) => ({ id, ...x })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.at).localeCompare(String(b.at)));
 }
 const memberIds = () => members().map(x => x.id);
+// 방장: 처음 이름을 등록한 사람. 권한은 그 사람이 쓰는 기기(pushId)에만 묶인다
+const ownerOf = () => store.data.owner?.member;
+const isOwner = () => store.mode === 'local' || !store.data.owner || store.data.owner.device === pushId();
+const canEdit = id => isOwner() || id === S.me;
+// 예전에 만든 그룹(방장 없음): 1번 멤버가 자기 기기에서 열면 그 기기가 방장 기기가 된다
+function claimOwner() {
+  if (store.mode === 'local' || store.data.owner || store.status !== 'synced' || !S.me) return;
+  if (members()[0]?.id === S.me) store.patch({ owner: { member: S.me, device: pushId() } }).catch(() => {});
+}
 const nameOf = id => members().find(x => x.id === id)?.name ?? id ?? '';
 const mc = m => 'm' + (members().find(x => x.id === m)?.color ?? 0);
 const av = (m, cls = 'av') => `<span class="${cls} ${mc(m)}">${esc([...nameOf(m)][0] || '?')}</span>`;
@@ -315,7 +326,7 @@ function renderJoin() {
     <p class="small muted">흐린 색은 다른 멤버가 쓰고 있어요. 달력 점·직관 기록에 이 색이 쓰여요.</p>
     <p class="small" id="joinErr" style="color:var(--lose)"></p>
     <div class="btnrow">${first ? '' : '<button class="btn line" id="joinCancel">취소</button>'}<button class="btn" id="joinOk"${first ? ' style="grid-column:1/-1"' : ''}>${me ? '저장' : '참여하기'}</button></div>
-    ${me && members().length > 1 ? `<button class="linkbtn danger" id="joinDel">${esc(me.name)} 그룹에서 빼기</button>` : ''}</div>`;
+    ${me && members().length > 1 && isOwner() && me.id !== ownerOf() ? `<button class="linkbtn danger" id="joinDel">${esc(me.name)} 그룹에서 빼기</button>` : ''}</div>`;
   const inp = $('#joinName');
   inp.oninput = () => { S.joinName = inp.value; $('.join-prev b').textContent = inp.value || ' '; $('.join-prev .av').textContent = [...inp.value.trim()][0] || '?'; };
   if (!me) inp.focus();
@@ -332,6 +343,7 @@ async function joinSave() {
   if (reset) {  // 예전 명단(기본 3명 등)과 그 사람들의 직관 체크·즐겨찾기를 비우고 새 명단으로 시작
     for (const k of Object.keys(store.data.members || {})) if (!(k in all)) patch.members[k] = null;
     patch.membersV = MV; patch.fav = null; patch.g = {};
+    if (id === 'new') patch.owner = { member: newId, device: pushId() };
     for (const [k, v] of Object.entries(store.data.g || {})) if (v?.attend) patch.g[k] = { attend: null };
   }
   if (id === 'new' && myPush()) patch.push = { [pushId()]: { member: newId } };  // 이 기기 알림도 새 이름으로
@@ -341,7 +353,7 @@ async function joinSave() {
 }
 async function joinDelete() {
   const id = S.joining, m = members().find(x => x.id === id);
-  if (!m || members().length <= 1) return;
+  if (!m || members().length <= 1 || !isOwner() || id === ownerOf()) return;
   const n = S.games.filter(g => g.attend.includes(id)).length;
   if (!confirm(`${m.name}님을 그룹에서 뺄까요?${n ? `\n${m.name}님의 직관 체크 ${n}경기도 함께 지워져요.` : ''}`)) return;
   const g = {};
@@ -360,9 +372,9 @@ function familyCards() {
     <p class="small muted" style="margin-bottom:0">"초대 보내기"를 누르면 카톡·문자로 앱 주소와 코드를 함께 보낼 수 있어요.</p>`
     : `<p class="small muted">이 기기에서 한 번 더 로그인하거나 아래에서 코드를 새로 정하면 여기에 코드가 보여요.</p>`}</div>`;
   const fam = `<div class="card"><div class="row between"><h2 style="margin:0">우리 그룹</h2><span class="small muted">${list.length}명</span></div>
-    ${list.map(x => `<div class="mrow">${av(x.id)}<b>${esc(x.name)}${x.id === S.me ? ' <span class="small muted">(나)</span>' : ''}</b><span class="small muted">직관 ${count(x.id)}경기</span><button class="btn ghost mini" data-join="${esc(x.id)}">수정</button></div>`).join('')}
-    <p class="small muted" style="margin-bottom:0">이름이나 색을 바꿔도 직관 기록은 그대로 따라가요.</p></div>`;
-  const change = store.mode === 'local' ? '' : `<div class="card"><h2>초대 코드 바꾸기</h2>
+    ${list.map(x => `<div class="mrow">${av(x.id)}<b>${esc(x.name)}${x.id === ownerOf() ? ' <span title="방장">👑</span>' : ''}${x.id === S.me ? ' <span class="small muted">(나)</span>' : ''}</b><span class="small muted">직관 ${count(x.id)}경기</span>${canEdit(x.id) ? `<button class="btn ghost mini" data-join="${esc(x.id)}">수정</button>` : '<span class="mini-sp"></span>'}</div>`).join('')}
+    <p class="small muted" style="margin-bottom:0">이름이나 색을 바꿔도 직관 기록은 그대로 따라가요.${isOwner() ? '' : ' 다른 멤버 수정·빼기와 코드 바꾸기는 방장 👑만 할 수 있어요.'}</p></div>`;
+  const change = store.mode === 'local' || !isOwner() ? '' : `<div class="card"><h2>초대 코드 바꾸기</h2>
     <p class="small" style="margin:0">코드를 바꾸면 새 코드를 아는 사람만 들어올 수 있어요. 이미 들어와 있는 기기는 그대로예요.<br>
     <span class="muted">알림을 쓰고 있다면 GitHub의 FAMILY_PASSWORD 도 새 코드로 바꿔 주세요.</span></p>
     <div style="height:10px"></div><button class="btn line" id="codeChange">코드 바꾸기</button></div>`;
@@ -1261,15 +1273,15 @@ document.addEventListener('click', async e => {
   if (b.dataset.action === 'install-hide') { prefs.installHidden = true; savePrefs(); toast('설정 → 앱 설치에서 언제든 설치할 수 있어요'); return render(); }
   if (b.dataset.tab) { S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
   if (b.id === 'meBtn') { S.me = null; return render(); }
-  if (b.dataset.join) { S.joining = b.dataset.join; S.joinName = null; S.joinColor = null; window.scrollTo(0, 0); return render(); }
+  if (b.dataset.join) { if (b.dataset.join !== 'new' && !canEdit(b.dataset.join)) return; S.joining = b.dataset.join; S.joinName = null; S.joinColor = null; window.scrollTo(0, 0); return render(); }
   if (b.dataset.color) { S.joinColor = +b.dataset.color; return renderJoin(); }
   if (b.id === 'joinDel') return joinDelete();
   if (b.id === 'joinCancel') { if (members().length) S.joining = null; return render(); }
   if (b.id === 'joinOk') return joinSave();
   if (b.id === 'invShare') return shareInvite();
   if (b.id === 'invCopy') { await navigator.clipboard?.writeText(store.data.invite || ''); return toast('코드를 복사했어요'); }
-  if (b.id === 'codeChange') return changeCode();
-  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); if (myPush() && myPush().member !== S.me) save({ push: { [pushId()]: { member: S.me } } }); toast(`안녕하세요, ${nameOf(S.me)}님!`); return render(); }
+  if (b.id === 'codeChange') return isOwner() && changeCode();
+  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); if (myPush() && myPush().member !== S.me) save({ push: { [pushId()]: { member: S.me } } }); claimOwner(); toast(`안녕하세요, ${nameOf(S.me)}님!`); return render(); }
   if (b.dataset.month) return goMonth(+b.dataset.month);
   if (b.dataset.go) {
     const g = S.games.find(x => x.key === b.dataset.go); if (!g) return;

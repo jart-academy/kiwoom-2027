@@ -692,3 +692,4 @@ button.medal-card:active { transform: scale(.97); }
 .recap-box img { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 20px 40px rgba(0,0,0,.45); animation: pop .35s cubic-bezier(.2,1.5,.4,1) both; -webkit-touch-callout: default; }
 .recap-box .btnrow { margin-top: 14px; }
 .recap-box .linkbtn { color: #f3d68f; }
+.mrow .mini-sp { width: 44px; }
