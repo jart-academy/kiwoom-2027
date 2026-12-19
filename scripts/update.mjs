@@ -17,7 +17,7 @@ async function save(file, data, key) {
   await writeFile(out(file), JSON.stringify(data, null, 1) + '\n');
 }
 
-// sr: '0' 정규시즌, '1' 시범경기
+// sr: '0' 정규시즌, '1' 시범경기, '3,4,5,7' 포스트시즌(준PO·WC·PO·KS)
 async function fetchMonth(month, sr = '0') {
   const body = new URLSearchParams({ leId: '1', srIdList: sr, seasonId: String(SEASON), gameMonth: String(month).padStart(2, '0'), teamId: TEAM_ID });
   const r = await fetch(`${BASE}/ws/Schedule.asmx/GetScheduleList`, {
@@ -110,9 +110,12 @@ async function updateResults() {
   // 시범경기 (2~3월). 성적·직관 기록에는 넣지 않고 일정만 보여 준다
   const pre = [];
   for (const m of [2, 3]) { const rows = await fetchMonth(m, '1').catch(() => null); if (rows) pre.push(...parseRows(rows)); }
-  const data = { season: SEASON, updatedAt: nowIso(), published, source: 'KBO 공식 홈페이지', games: published ? all : prev.games || [], pre: pre.length ? pre : prev.pre || [] };
-  await save('results.json', data, ['games', 'pre']);
-  console.log(`results: 시범경기 ${pre.length}경기${pre.length ? '' : ' (미공개)'}`);
+  // 포스트시즌: 키움 경기가 확정되면 들어온다 (note 에 'WC 1차전' 같은 단계가 붙음)
+  const post = [];
+  for (const m of [9, 10, 11]) { const rows = await fetchMonth(m, '3,4,5,7').catch(() => null); if (rows) post.push(...parseRows(rows)); }
+  const data = { season: SEASON, updatedAt: nowIso(), published, source: 'KBO 공식 홈페이지', games: published ? all : prev.games || [], pre: pre.length ? pre : prev.pre || [], post: post.length ? post : prev.post || [] };
+  await save('results.json', data, ['games', 'pre', 'post']);
+  console.log(`results: 시범경기 ${pre.length}경기${pre.length ? '' : ' (미공개)'} · 포스트시즌 ${post.length}경기`);
   const f = all.filter(g => g.status === 'final');
   console.log(`results: ${published ? '' : '(시즌 일정 미공개) '}${all.length}경기, 종료 ${f.length}, 취소 ${all.filter(g => g.status === 'canceled').length}`);
 }

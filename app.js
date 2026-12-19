@@ -6,7 +6,14 @@ import { recapData, drawRecap } from './recap.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const MONTHS = [3, 4, 5, 6, 7, 8];
+// 달력에 보이는 달: 기본 3~8월 + 경기가 잡힌 다른 달(9·10월 편성, 포스트시즌, 2월 시범경기 등)
+const BASE_MONTHS = [3, 4, 5, 6, 7, 8];
+function months() {
+  const set = new Set(BASE_MONTHS);
+  for (const g of [...(S.games || []), ...extraGames()]) if (g.date?.startsWith(SEASON + '-')) set.add(+g.date.slice(5, 7));
+  return [...set].sort((a, b) => a - b);
+}
+const monthSeq = () => [...months(), 0];  // 0 = 미편성
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const RES_TXT = { W: '승', L: '패', D: '무' };
 const TEAM_LOGO = { KIA: 'kia', LG: 'lg', 두산: 'doosan', SSG: 'ssg', NC: 'nc', 롯데: 'lotte', 한화: 'hanwha', KT: 'kt', 삼성: 'samsung' };
@@ -455,7 +462,8 @@ function defaultMonth() {
   const t = todayStr();
   if (t < `${SEASON}-03-01`) return 3;
   const m = +t.slice(5, 7);
-  return MONTHS.includes(m) ? m : (t.slice(0, 4) > SEASON || m > 8 ? 8 : 3);
+  const ms = months();
+  return ms.includes(m) ? m : (t.slice(0, 4) > SEASON || m > ms[ms.length - 1] ? ms[ms.length - 1] : 3);
 }
 
 function renderSchedule() {
@@ -505,7 +513,7 @@ function renderSchedule() {
     <div class="kpi"><span>우리 직관</span><b class="num foil-text">${famGames}</b><small>경기</small></div>
   </div>
   <div class="months" style="margin-top:12px">
-    ${MONTHS.map(m => `<button data-month="${m}" class="${S.month === m ? 'on' : ''}">${m}월</button>`).join('')}
+    ${months().map(m => `<button data-month="${m}" class="${S.month === m ? 'on' : ''}">${m}월</button>`).join('')}
     <button data-month="0" class="${S.month === 0 ? 'on' : ''}">미편성 ${tbd.length}</button>
   </div>`;
 
@@ -522,7 +530,7 @@ function renderSchedule() {
   const monthGames = dated.filter(g => g.date.slice(5, 7) === mm);
   const byDate = {}, preBy = {};
   for (const g of monthGames) (byDate[g.date] ||= []).push(g);
-  const monthPre = preGames().filter(g => g.date.slice(5, 7) === mm);
+  const monthPre = extraGames().filter(g => g.date.slice(5, 7) === mm);
   for (const g of monthPre) preBy[g.date] ||= g;
   const mr = record(monthGames);
   const first = new Date(`${SEASON}-${mm}-01T00:00:00`).getDay();
@@ -538,7 +546,7 @@ function renderSchedule() {
     if (!gs && preBy[ds]) {
       const g = preBy[ds];
       const badge = g.result ? `<span class="badge ${g.result}">${RES_TXT[g.result]}</span>` : g.status === 'canceled' ? '<span class="badge R">☔</span>' : '';
-      cells += `<div class="cell pre ${cls.join(' ')}"><span class="d">${d}</span>${badge || '<span class="ptag">시범</span>'}${logoOf(g.opp)}<span class="opp">${esc(g.opp)}</span></div>`;
+      cells += `<div class="cell pre ${cls.join(' ')}"><span class="d">${d}</span>${badge || `<span class="ptag">${esc(g.tag)}</span>`}${logoOf(g.opp)}<span class="opp">${esc(g.opp)}</span></div>`;
       continue;
     }
     if (!gs) {
@@ -565,18 +573,18 @@ function renderSchedule() {
 
   html += `
   <div class="card swipe ${S.slide || ''}">
-    <div class="mhead"><span class="mnav"><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) - 1] ?? ''}" ${m === MONTHS[0] ? 'disabled' : ''} aria-label="이전 달">‹</button><b>${m}월</b><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) + 1]}" aria-label="다음 달">›</button></span><span class="small muted mrec">${(() => { const left = monthGames.filter(g => !g.result && g.status !== 'canceled').length;
+    <div class="mhead"><span class="mnav"><button class="mstep" data-month="${monthSeq()[monthSeq().indexOf(m) - 1] ?? ''}" ${m === months()[0] ? 'disabled' : ''} aria-label="이전 달">‹</button><b>${m}월</b><button class="mstep" data-month="${monthSeq()[monthSeq().indexOf(m) + 1]}" aria-label="다음 달">›</button></span><span class="small muted mrec">${(() => { const left = monthGames.filter(g => !g.result && g.status !== 'canceled').length;
       return `<b>${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}</b>${left ? ` · 남은 ${left}경기` : ''}`; })()}</span></div>
     <div class="cal">${cells}</div>
     <div class="legend">
       <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
       <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
       ${memberIds().map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(nameOf(x))}</span>`).join('')}
-      <span>☔ 우천취소</span>${monthPre.length ? '<span><i class="pre-i"></i>시범경기</span>' : ''}
+      <span>☔ 우천취소</span>${monthPre.length ? `<span><i class="pre-i"></i>${[...new Set(monthPre.map(g => g.kind === 'pre' ? '시범경기' : '포스트시즌'))].join('·')}</span>` : ''}
     </div>
   </div>
-  ${monthPre.length ? `<div class="card"><h2>${m}월 시범경기 <span class="muted small">${monthPre.length}경기 · 성적·직관 기록엔 안 들어가요</span></h2><div class="list">${monthPre.map(preItem).join('')}</div></div>` : ''}
-  <div class="card"><h2 class="lm-head"><span>${m}월 경기 목록</span>${monthTalk(m, mr, monthGames.length)}</h2><div class="list">${monthGames.map(listItem).join('')}</div></div>`;
+  ${['pre', 'post'].map(k => { const l = monthPre.filter(g => g.kind === k); return l.length ? `<div class="card"><h2>${m}월 ${k === 'pre' ? '시범경기' : '포스트시즌'} <span class="muted small">${l.length}경기 · 정규시즌 성적·직관 기록엔 안 들어가요</span></h2><div class="list">${l.map(preItem).join('')}</div></div>` : ''; }).join('')}
+  ${monthGames.length ? `<div class="card"><h2 class="lm-head"><span>${m}월 경기 목록</span>${monthTalk(m, mr, monthGames.length)}</h2><div class="list">${monthGames.map(listItem).join('')}</div></div>` : ''}`;
   $('#view').innerHTML = html;
 }
 
@@ -637,12 +645,16 @@ async function openRecap() {
   finally { if (btn) { btn.disabled = false; btn.textContent = '🎴 결산 카드 만들기'; } }
 }
 // 시범경기: data/results.json 의 pre. 성적·직관 기록에는 안 들어가고 일정·결과만 보여 준다
-const preGames = () => (S.auto?.pre || []).map(a => ({ ...a, result: a.status === 'final' ? (a.our > a.their ? 'W' : a.our < a.their ? 'L' : 'D') : null }));
+const resOf = a => a.status === 'final' ? (a.our > a.their ? 'W' : a.our < a.their ? 'L' : 'D') : null;
+const preGames = () => (S.auto?.pre || []).map(a => ({ ...a, kind: 'pre', tag: '시범', result: resOf(a) }));
+// 포스트시즌: note 의 'WC 1차전', '준PO 2차전', 'PO 1차전', 'KS 3차전' 에서 단계만 뽑아 태그로
+const postGames = () => (S.auto?.post || []).map(a => ({ ...a, kind: 'post', tag: (a.note || '').match(/WC|준PO|PO|KS/)?.[0] || 'PS', result: resOf(a) }));
+const extraGames = () => [...preGames(), ...postGames()];
 function preItem(g) {
   const res = g.result ? `<span class="res ${g.result}">${RES_TXT[g.result]}</span>` : g.status === 'canceled' ? '<span class="res R">☔</span>' : '';
   return `<div class="gi pre">
     <span class="small muted" style="width:56px;flex:none">${fmtDate(g.date)}</span>
-    <span class="ha P">시범</span>
+    <span class="ha P">${esc(g.tag)}</span>
     ${logoOf(g.opp, 'tlogo li-logo')}<span class="grow"><b>${esc(g.opp)}</b> <span class="small muted">${esc(g.venue)}${g.time && !g.result ? ' · ' + esc(g.time) : ''}</span></span>
     <span class="small" style="min-width:34px;text-align:right">${g.our != null ? `${g.our}:${g.their}` : ''}</span>${res}
   </div>`;
@@ -1427,9 +1439,8 @@ function renderSettings() {
 
 /* ---------------- 이벤트 ---------------- */
 /* 달력 좌우로 넘기기 */
-const MONTH_SEQ = [...MONTHS, 0];  // 0 = 미편성
 function goMonth(m) {
-  const from = MONTH_SEQ.indexOf(S.month), to = MONTH_SEQ.indexOf(m);
+  const MONTH_SEQ = monthSeq(), from = MONTH_SEQ.indexOf(S.month), to = MONTH_SEQ.indexOf(m);
   if (to < 0 || m === S.month) return;
   S.month = m; S.slide = to > from ? 'from-r' : 'from-l';
   render(); S.slide = null;
@@ -1497,8 +1508,8 @@ document.addEventListener('touchend', e => {
     const cur = S.pTab === 'pit' ? 'pit' : 'hit', to = dir > 0 ? 'pit' : 'hit';
     if (cur !== to) return goPTab(to);
   } else if (S.tab === 'schedule') {
-    const i = MONTH_SEQ.indexOf(S.month) + dir;
-    if (i >= 0 && i < MONTH_SEQ.length) return goMonth(MONTH_SEQ[i]);
+    const seq = monthSeq(), i = seq.indexOf(S.month) + dir;
+    if (i >= 0 && i < seq.length) return goMonth(seq[i]);
   }
   // 끝 탭에서 더 밀면 반대쪽 끝으로 (설정 → 일정, 일정 → 설정)
   goTab(TAB_SEQ[(TAB_SEQ.indexOf(S.tab) + dir + TAB_SEQ.length) % TAB_SEQ.length], dir);
