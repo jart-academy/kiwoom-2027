@@ -324,8 +324,8 @@ async function familyDoc() {
   const apiKey = cfg.match(/apiKey:\s*'([^']+)'/)?.[1], project = cfg.match(/projectId:\s*'([^']+)'/)?.[1], email = cfg.match(/FAMILY_EMAIL\s*=\s*'([^']+)'/)?.[1];
   const auth = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password: process.env.FAMILY_PASSWORD, returnSecureToken: true }) }).then(r => r.json());
-  if (!auth.idToken) throw new Error('가족 계정 로그인 실패: ' + (auth.error?.message || ''));
+    body: JSON.stringify({ email, password: (process.env.FAMILY_PASSWORD || '').trim(), returnSecureToken: true }) }).then(r => r.json());
+  if (!auth.idToken) throw new Error('가족 계정 로그인 실패: ' + (auth.error?.message || '') + ` (입력된 코드 길이 ${(process.env.FAMILY_PASSWORD || '').trim().length}자)`);
   const url = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/families/heroes2027`;
   const headers = { Authorization: `Bearer ${auth.idToken}` };
   const doc = await fetch(url, { headers }).then(r => r.json());
