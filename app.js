@@ -1,5 +1,5 @@
 import { SEASON, ALLSTAR_BREAK, AWAY_VENUE } from './schedule.js';
-import { MEMBERS, MEMBER_COLOR, FIREBASE_CONFIG } from './config.js';
+import { FIREBASE_CONFIG } from './config.js';
 import { buildGames, record } from './games.js';
 import { Store } from './store.js';
 import { recapData, drawRecap } from './recap.js';
@@ -145,7 +145,7 @@ function toast(msg) {
 /* ---------------- 공통 렌더 ---------------- */
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
-  $('#meBtn').innerHTML = S.me ? `${esc(nameOf(S.me))} ▾` : '누구세요? ▾';
+  $('#meBtn').innerHTML = S.me && memberIds().includes(S.me) ? `${esc(nameOf(S.me))} ▾` : '누구세요? ▾';
   $('#syncBar').textContent = syncText();
   const stale = staleText();
   $('#syncBar').classList.toggle('warn', !!stale);
@@ -153,7 +153,8 @@ function render() {
   if (store.status === 'login') return renderLogin();
   if (store.status === 'connecting' && !store.data.members) return $('#view').innerHTML = `<div class="card"><div class="empty">${mEmpty('sd3')}가족 기록을 불러오는 중이에요…</div></div>`;
   if (S.joining) return renderJoin();
-  if (!S.me || !memberIds().includes(S.me)) return renderWho();
+  if (!S.me || !memberIds().includes(S.me)) { if (!members().length) S.joining = 'new'; else return renderWho(); }
+  if (S.joining) return renderJoin();
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
   else if (S.openPlayer) renderPlayerSheet();
@@ -253,13 +254,13 @@ function syncText() {
   return '⚠️ 동기화 오류 (' + st.replace('error:', '') + ')';
 }
 
-// 가족 명단: 가족 공유 데이터의 members (없으면 config.js 의 처음 3명)
-// 기록은 사람 id 로 저장 — 처음 3명은 이름이 곧 id 라 예전 기록이 그대로 이어진다
-const PALETTE = 8;
+// 가족 명단: 가족 공유 데이터의 members. 미리 정한 사람 없이, 각자 들어오면서 이름을 등록한다
+// MV(명단 버전)가 다르면 예전 명단은 없는 것으로 보고, 첫 사람이 등록할 때 예전 명단·직관 체크를 지운다
+const PALETTE = 8, MV = 2;
 function members() {
   const m = store.data.members;
-  if (m && Object.keys(m).length) return Object.entries(m).map(([id, x]) => ({ id, ...x })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.at).localeCompare(String(b.at)));
-  return MEMBERS.map((n, i) => ({ id: n, name: n, color: MEMBER_COLOR[n] ?? i, order: i }));
+  if (store.data.membersV !== MV || !m) return [];
+  return Object.entries(m).map(([id, x]) => ({ id, ...x })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.at).localeCompare(String(b.at)));
 }
 const memberIds = () => members().map(x => x.id);
 const nameOf = id => members().find(x => x.id === id)?.name ?? id ?? '';
@@ -303,7 +304,9 @@ function renderJoin() {
   const used = members().filter(x => x.id !== id).map(x => x.color);
   S.joinColor ??= me ? me.color : [...Array(PALETTE).keys()].find(i => !used.includes(i)) ?? 0;
   const name = S.joinName ?? me?.name ?? '';
-  $('#view').innerHTML = `<div class="card"><h2>${me ? '이름·색 바꾸기' : '새로 참여하기'}</h2>
+  const first = !members().length;
+  $('#view').innerHTML = `<div class="card">${first ? mPair() : ''}<h2>${me ? '이름·색 바꾸기' : first ? '반가워요! 이름을 정해 주세요' : '새로 참여하기'}</h2>
+    ${first ? '<p class="small muted" style="margin-top:-4px">가족 방에 처음 들어왔어요. 앱에서 쓸 내 이름과 색을 정하면 바로 시작해요.</p>' : ''}
     <div class="join-prev"><span class="av m${S.joinColor}">${esc([...name][0] || '?')}</span><b>${esc(name) || '&nbsp;'}</b></div>
     <span class="lbl2">이름 (앱에 보일 이름)</span>
     <input class="field" id="joinName" maxlength="8" placeholder="예: 수아" value="${esc(name)}">
@@ -311,7 +314,7 @@ function renderJoin() {
     <div class="pal">${[...Array(PALETTE).keys()].map(i => `<button class="m${i} ${i === S.joinColor ? 'on' : ''} ${used.includes(i) ? 'used' : ''}" data-color="${i}" aria-label="색 ${i + 1}"></button>`).join('')}</div>
     <p class="small muted">흐린 색은 다른 가족이 쓰고 있어요. 달력 점·직관 기록에 이 색이 쓰여요.</p>
     <p class="small" id="joinErr" style="color:var(--lose)"></p>
-    <div class="btnrow"><button class="btn line" id="joinCancel">취소</button><button class="btn" id="joinOk">${me ? '저장' : '참여하기'}</button></div>
+    <div class="btnrow">${first ? '' : '<button class="btn line" id="joinCancel">취소</button>'}<button class="btn" id="joinOk"${first ? ' style="grid-column:1/-1"' : ''}>${me ? '저장' : '참여하기'}</button></div>
     ${me && members().length > 1 ? `<button class="linkbtn danger" id="joinDel">${esc(me.name)} 가족에서 빼기</button>` : ''}</div>`;
   const inp = $('#joinName');
   inp.oninput = () => { S.joinName = inp.value; $('.join-prev b').textContent = inp.value || ' '; $('.join-prev .av').textContent = [...inp.value.trim()][0] || '?'; };
@@ -321,11 +324,18 @@ async function joinSave() {
   const id = S.joining, name = ($('#joinName').value || '').trim();
   if (!name) return $('#joinErr').textContent = '이름을 적어 주세요';
   if (members().some(x => x.id !== id && x.name === name)) return $('#joinErr').textContent = '같은 이름의 가족이 이미 있어요';
-  // 처음 바꿀 때 기본 3명도 함께 저장해 둔다
-  const all = Object.fromEntries(members().map(x => [x.id, { name: x.name, color: x.color, order: x.order ?? 0 }]));
+  const reset = store.data.membersV !== MV;
+  const all = reset ? {} : Object.fromEntries(members().map(x => [x.id, { name: x.name, color: x.color, order: x.order ?? 0 }]));
   const newId = id === 'new' ? 'u' + Date.now().toString(36) : id;
-  all[newId] = { ...(all[newId] || { order: Math.max(-1, ...Object.values(all).map(x => x.order ?? 0)) + 1 }), name, color: S.joinColor };
-  await save({ members: all }, id === 'new' ? `${name}님, 환영해요!` : '저장했어요');
+  all[newId] = { ...(all[newId] || { order: Math.max(-1, ...Object.values(all).map(x => x.order ?? 0)) + 1, at: new Date().toISOString() }), name, color: S.joinColor };
+  const patch = { members: all };
+  if (reset) {  // 예전 명단(기본 3명 등)과 그 사람들의 직관 체크·즐겨찾기를 비우고 새 명단으로 시작
+    for (const k of Object.keys(store.data.members || {})) if (!(k in all)) patch.members[k] = null;
+    patch.membersV = MV; patch.fav = null; patch.g = {};
+    for (const [k, v] of Object.entries(store.data.g || {})) if (v?.attend) patch.g[k] = { attend: null };
+  }
+  if (id === 'new' && myPush()) patch.push = { [pushId()]: { member: newId } };  // 이 기기 알림도 새 이름으로
+  await save(patch, id === 'new' ? `${name}님, 환영해요!` : '저장했어요');
   if (id === 'new') { S.me = newId; localStorage.setItem('me', newId); }
   S.joining = null; S.joinName = null; S.joinColor = null; render();
 }
@@ -334,11 +344,9 @@ async function joinDelete() {
   if (!m || members().length <= 1) return;
   const n = S.games.filter(g => g.attend.includes(id)).length;
   if (!confirm(`${m.name}님을 가족에서 뺄까요?${n ? `\n${m.name}님의 직관 체크 ${n}경기도 함께 지워져요.` : ''}`)) return;
-  // 기본 3명만 쓰던 상태면 남는 사람들을 먼저 저장해 둔다
-  const all = store.data.members ? {} : Object.fromEntries(members().filter(x => x.id !== id).map(x => [x.id, { name: x.name, color: x.color, order: x.order ?? 0 }]));
   const g = {};
   for (const [k, v] of Object.entries(store.data.g || {})) if (v?.attend && id in v.attend) g[k] = { attend: { [id]: null } };
-  await save({ members: { ...all, [id]: null }, g, fav: { [id]: null } }, `${m.name}님을 가족에서 뺐어요`);
+  await save({ members: { [id]: null }, g, fav: { [id]: null } }, `${m.name}님을 가족에서 뺐어요`);
   if (S.me === id) { S.me = null; localStorage.removeItem('me'); }
   S.joining = null; S.joinName = null; S.joinColor = null; render();
 }
@@ -1256,12 +1264,12 @@ document.addEventListener('click', async e => {
   if (b.dataset.join) { S.joining = b.dataset.join; S.joinName = null; S.joinColor = null; window.scrollTo(0, 0); return render(); }
   if (b.dataset.color) { S.joinColor = +b.dataset.color; return renderJoin(); }
   if (b.id === 'joinDel') return joinDelete();
-  if (b.id === 'joinCancel') { S.joining = null; return render(); }
+  if (b.id === 'joinCancel') { if (members().length) S.joining = null; return render(); }
   if (b.id === 'joinOk') return joinSave();
   if (b.id === 'invShare') return shareInvite();
   if (b.id === 'invCopy') { await navigator.clipboard?.writeText(store.data.invite || ''); return toast('코드를 복사했어요'); }
   if (b.id === 'codeChange') return changeCode();
-  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); toast(`안녕하세요, ${nameOf(S.me)}님!`); return render(); }
+  if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); if (myPush() && myPush().member !== S.me) save({ push: { [pushId()]: { member: S.me } } }); toast(`안녕하세요, ${nameOf(S.me)}님!`); return render(); }
   if (b.dataset.month) return goMonth(+b.dataset.month);
   if (b.dataset.go) {
     const g = S.games.find(x => x.key === b.dataset.go); if (!g) return;

@@ -44,7 +44,7 @@ export class Store {
       this.status = 'connecting'; this.onChange();
       this.unsub = fs.onSnapshot(this.ref, { includeMetadataChanges: true }, snap => {
         const d = snap.data() || {};
-        this.data = { g: d.g || {}, extra: d.extra || {}, fav: d.fav || {}, push: d.push || {}, pushKey: d.pushKey || null, members: d.members || null, invite: d.invite || null };
+        this.data = { g: d.g || {}, extra: d.extra || {}, fav: d.fav || {}, push: d.push || {}, pushKey: d.pushKey || null, members: d.members || null, membersV: d.membersV || 0, invite: d.invite || null };
         this.status = snap.metadata.fromCache ? 'offline' : 'synced';
         this.onChange();
       }, err => { this.status = 'error:' + err.code; this.onChange(); });
