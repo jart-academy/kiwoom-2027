@@ -758,3 +758,6 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 .cell.pre .tlogo, .cell.pre img { opacity: .8; }
 .legend .pre-i { background: #fbf6e8; border: 1px dashed #c9a85a; }
 .gi.pre { cursor: default; }
+/* 세로 사진은 자르지 않고 전체 표시 */
+.nthumb.tall { height: auto; object-fit: contain; }
+.nsheet .nhero.tall { max-height: 340px; object-fit: contain; }

@@ -1014,7 +1014,7 @@ function newsFavs(text) {
 function newsItem(x, club) {
   const text = x.t + ' ' + (x.sum || ''), favs = newsFavs(text), tags = NEWS_TAGS.filter(k => x.t.includes(k)).slice(0, 2);
   return `<button class="nitem ${favs.length ? 'nfav' : ''}" data-news="${esc(x.id)}">
-    ${x.img ? `<img class="nthumb" src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+    ${x.img ? `<img class="nthumb" src="${esc(x.img)}" alt="" loading="lazy" onload="if(this.naturalHeight>this.naturalWidth)this.classList.add('tall')" onerror="this.remove()">` : ''}
     <span class="grow"><b>${esc(x.t)}</b>
       ${club && x.sum ? `<small class="nsum">${esc(x.sum)}</small>` : ''}
       ${!club && x.sum ? `<small class="nsum">${esc(x.sum)}</small>` : ''}
@@ -1040,7 +1040,7 @@ function renderNewsSheet() {
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="sheet nsheet" role="dialog" aria-label="기사 미리보기">
     <div class="grab"></div>
-    ${x.img ? `<img class="nhero" src="${esc(x.img)}" alt="" onerror="this.remove()">` : ''}
+    ${x.img ? `<img class="nhero" src="${esc(x.img)}" alt="" onload="if(this.naturalHeight>this.naturalWidth)this.classList.add('tall')" onerror="this.remove()">` : ''}
     <div class="small muted">${club ? '키움 히어로즈 구단 소식' : esc(x.src)} · ${ago(club ? x.d : x.at)}</div>
     <h3 class="sheet-title ntitle">${esc(x.t)}</h3>
     ${x.sum ? `<p class="nbody">${esc(x.sum)}</p>` : '<p class="nbody muted">요약이 없는 기사예요. 원문에서 확인해 주세요.</p>'}
