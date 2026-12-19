@@ -1025,9 +1025,11 @@ function renderNewsSheet() {
     ${(() => { const f = newsFavs(x.t + ' ' + (x.sum || '')); return f.length ? `<div class="small" style="margin-top:8px">${f.map(p => `<span class="ntag star" style="margin:0 6px 0 0">★ ${esc(p.name)}</span>`).join('')}응원 선수가 나오는 기사예요</div>` : ''; })()}
     <div class="sec btnrow">
       <button class="btn line" id="closeNews">닫기</button>
-      <a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${x.naver ? '네이버 뉴스로 보기 ↗' : '원문 보기 ↗'}</a>
+      ${club || x.naver ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${x.naver ? '네이버 뉴스로 보기 ↗' : '원문 보기 ↗'}</a>`
+        : `<a class="btn naver" href="https://m.search.naver.com/search.naver?where=m_news&sm=mtb_jum&query=${encodeURIComponent('"' + x.t.slice(0, 40) + '"')}" target="_blank" rel="noopener"><b>N</b> 네이버에서 보기</a>`}
     </div>
-    ${club || x.naver ? '' : '<p class="small muted" style="margin:10px 0 0">원문 페이지는 언론사 광고가 많아요. 아이폰은 주소창 <b>가가</b> → <b>읽기 도우미</b>, 삼성 인터넷은 <b>읽기 모드</b>로 보면 광고 없이 볼 수 있어요.</p>'}
+    ${club || x.naver ? '' : `<p class="small muted" style="margin:10px 0 0">네이버 검색에서 같은 기사를 찾아 <b>네이버뉴스</b>를 누르면 광고 적은 화면으로 읽을 수 있어요.
+      <a class="nlink" href="${esc(x.url)}" target="_blank" rel="noopener">언론사 원문 보기 ↗</a></p>`}
   </div>`;
   sheet.hidden = false;
 }

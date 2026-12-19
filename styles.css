@@ -747,3 +747,6 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 .nsheet .ntitle { font-size: 19px; line-height: 1.4; margin: 6px 0 10px; }
 .nsheet .nbody { font-size: 15px; line-height: 1.7; margin: 0; }
 .nsheet .btnrow a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.nsheet .btn.naver { background: #03c75a; color: #fff; border-color: #03c75a; box-shadow: 0 8px 18px rgba(3,199,90,.25); }
+.nsheet .btn.naver b { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 5px; background: #fff; color: #03c75a; font-weight: 900; font-size: 13px; }
+.nsheet .nlink { color: var(--muted); font-weight: 700; margin-left: 4px; }
