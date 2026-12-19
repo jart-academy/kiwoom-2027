@@ -381,13 +381,46 @@ function pushMessages(games, fam, sent) {
   }
   return out;
 }
+// 응원 선수 활약 알림: 오늘·어제 끝난 경기 박스스코어에서 ⭐ 고른 선수의 홈런·맹타·승리·세이브·홀드
+async function favMessages(games, fam, sent) {
+  const favs = {};
+  for (const [m, f] of Object.entries(fam.fav || {})) for (const [pid, on] of Object.entries(f || {})) if (on) (favs[pid] ||= []).push(m);
+  if (!Object.keys(favs).length) return [];
+  const P = JSON.parse(await readFile(out('players.json'), 'utf8').catch(() => '{}'));
+  const nameById = new Map([...(P.hitters || []), ...(P.pitchers || []), ...(P.others || [])].map(p => [p.id, p.name]));
+  const days = [kstDate(), kstDate(-1)], msgs = [];
+  for (const a of games.filter(g => days.includes(g.date) && g.status === 'final')) {
+    const key = `${a.date}|${a.opp}${a.dh > 1 ? '|' + a.dh : ''}`;
+    const box = JSON.parse(await readFile(out(`box/${a.date}-${a.dh || 1}.json`), 'utf8').catch(() => 'null'));
+    if (!box) continue;
+    const side = box.away?.id === TEAM_ID ? box.away : box.home;
+    const score = `키움 ${a.our}:${a.their} ${a.opp}`;
+    for (const [pid, who] of Object.entries(favs)) {
+      const name = nameById.get(pid), id = `fav|${key}|${pid}`;
+      if (!name || sent[id]) continue;
+      const h = side.hitters?.find(x => x.name === name), p = side.pitchers?.find(x => x.name === name);
+      let title = '', body = '';
+      if (h) {
+        const hr = (h.pa || []).filter(v => /홈/.test(v)).length;
+        title = hr ? `⭐ ${name} ${hr > 1 ? hr + '홈런' : '홈런'}!` : h.H >= 3 ? `⭐ ${name} ${h.H}안타 맹타!` : h.RBI >= 3 ? `⭐ ${name} ${h.RBI}타점!` : '';
+        body = `${h.AB}타수 ${h.H}안타${hr ? ` ${hr}홈런` : ''} ${h.RBI}타점 · ${score}`;
+      }
+      if (!title && p) {
+        const r = { 승: '승리투수', 세: '세이브', 홀: '홀드' }[p.res];
+        if (r) { title = `⭐ ${name} ${r}!`; body = `${String(p.IP).replace(/ ?([12])\/3/, (m, n) => n === '1' ? '⅓' : '⅔')}이닝 ${p.ER}자책 ${p.SO}삼진 · ${score}`; }
+      }
+      if (title) msgs.push({ id, kind: 'fav', go: [], only: who, msg: { title, body, tag: 'fav-' + a.date + '-' + pid } });
+    }
+  }
+  return msgs;
+}
 async function sendPush() {
   if (!process.env.FAMILY_PASSWORD && !process.env.PUSH_DRY) { console.log('push: FAMILY_PASSWORD 없음 — 알림 건너뜀'); return; }
   const res = JSON.parse(await readFile(out('results.json'), 'utf8').catch(() => '{}'));
   const sentFile = JSON.parse(await readFile(out('notified.json'), 'utf8').catch(() => '{}'));
   const sent = sentFile.sent || {};
   const { data: fam, removeSub } = process.env.PUSH_DRY ? { data: JSON.parse(process.env.PUSH_DRY), removeSub: async () => {} } : await familyDoc();
-  const msgs = pushMessages(res.games || [], fam, sent);
+  const msgs = [...pushMessages(res.games || [], fam, sent), ...await favMessages(res.games || [], fam, sent)];
   const subs = Object.entries(fam.push || {});
   if (!msgs.length) { console.log('push: 보낼 알림 없음'); return; }
   if (!fam.pushKey?.pub || !subs.length) { console.log('push: 알림 받는 기기 없음'); return; }
@@ -396,7 +429,7 @@ async function sendPush() {
   let n = 0;
   for (const m of msgs) {
     for (const [id, s] of subs) {
-      if (s[m.kind] === false) continue;
+      if (s[m.kind] === false || (m.only && !m.only.includes(s.member))) continue;
       const msg = { ...m.msg, url: './' };
       if (m.go.includes(s.member) && m.kind === 'pre') msg.body = `${memberName(fam, s.member)}님 직관 가는 날! ` + msg.body;
       if (m.go.includes(s.member) && m.kind === 'ticket') msg.body = `${memberName(fam, s.member)}님, 예매 잊지 마세요! ` + msg.body;

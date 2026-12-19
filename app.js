@@ -491,6 +491,7 @@ function renderSchedule() {
         <button class="btn gold" data-go="${esc(next.key)}">${going ? '직관 가요 ✓' : '직관 갈래요'}</button>
         <button class="btn glass" data-key="${esc(next.key)}">경기 정보</button>
       </div>
+      ${liveLink(next)}
     </section>`;
   } else hero = `<section class="hero">${mImg('a2', 'hero-m')}<div class="eyebrow gold">2027 SEASON</div><div class="hero-opp">시즌 종료</div><div class="hero-sub">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div></section>`;
 
@@ -996,6 +997,17 @@ function newsItem(x, club) {
       <small class="muted">${club ? '구단 소식' : esc(x.src)} · ${ago(club ? x.d : x.at)}
         ${favs.map(p => `<span class="ntag star">★ ${esc(p.name)}</span>`).join('')}${tags.map(k => `<span class="ntag">${esc(k)}</span>`).join('')}</small></span></a>`;
 }
+// 경기 중(시작 30분 전 ~ 5시간 뒤): 네이버 스포츠 실시간 중계로 바로 가기
+const NAVER_TEAM = { 키움: 'WO', SSG: 'SK', 두산: 'OB', KIA: 'HT', 삼성: 'SS', 롯데: 'LT', NC: 'NC', KT: 'KT', 한화: 'HH', LG: 'LG' };
+function liveLink(g) {
+  if (!g?.time || g.date !== todayStr() || g.status === 'canceled' || g.result) return '';
+  const [h, m] = g.time.split(':').map(Number), start = Date.UTC(+g.date.slice(0, 4), +g.date.slice(5, 7) - 1, +g.date.slice(8, 10), h - 9, m);
+  const now = Date.now(); if (now < start - 30 * 60e3 || now > start + 5 * 3600e3) return '';
+  const opp = NAVER_TEAM[g.opp]; if (!opp) return '';
+  const id = `${g.date.replaceAll('-', '')}${g.home ? opp + 'WO' : 'WO' + opp}${g.dh > 1 ? g.dh : 0}${g.date.slice(0, 4)}`;
+  const live = now >= start;
+  return `<a class="live-btn${mascotOn() ? ' with-m' : ''}" href="https://m.sports.naver.com/game/${id}/relay" target="_blank" rel="noopener"><i></i>${live ? 'LIVE · 실시간 중계 보기' : '곧 시작 · 중계 미리 열기'}</a>`;
+}
 function renderNews() {
   const N = S.news, media = N?.media || [], club = N?.club || [];
   if (!media.length && !club.length) {
@@ -1289,7 +1301,7 @@ async function enablePush() {
   if (sub && b64u(sub.options.applicationServerKey) !== pub) { await sub.unsubscribe(); sub = null; }
   sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(pub) });
   const j = sub.toJSON();
-  await save({ push: { [pushId()]: { member: S.me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, pre: myPush()?.pre ?? true, result: myPush()?.result ?? true, ticket: myPush()?.ticket ?? true, at: new Date().toISOString() } } }, '🔔 알림을 켰어요');
+  await save({ push: { [pushId()]: { member: S.me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, pre: myPush()?.pre ?? true, result: myPush()?.result ?? true, ticket: myPush()?.ticket ?? true, fav: myPush()?.fav ?? true, at: new Date().toISOString() } } }, '🔔 알림을 켰어요');
 }
 async function disablePush() {
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
@@ -1302,11 +1314,12 @@ function pushCardBody() {
   if (!pushSupported()) return '<p class="small muted">이 브라우저는 알림을 지원하지 않아요.</p>';
   const me = myPush(), on = !!me && Notification.permission === 'granted';
   const others = Object.values(store.data.push || {}).filter(x => x !== me).map(x => x.member);
-  return `<p class="small">경기가 있는 날 <b>오후 1시쯤 경기 안내</b>(시간·선발투수·직관 멤버)와 <b>경기가 끝나면 결과</b>를 보내 드려요. 직관 체크한 경기는 <b>7일 전 오전 9시에 예매 알림</b>(11시 예매 오픈)도 와요.</p>
+  return `<p class="small">경기가 있는 날 <b>오후 1시쯤 경기 안내</b>(시간·선발투수·직관 멤버)와 <b>경기가 끝나면 결과</b>를 보내 드려요. 직관 체크한 경기는 <b>7일 전 오전 9시에 예매 알림</b>(11시 예매 오픈)도 와요. ⭐ 응원 선수가 홈런·3안타·승리·세이브를 기록하면 그 선수를 고른 사람에게 알려 드려요.</p>
     ${on ? `<div class="seg push-opts">
         <button data-pushopt="pre" class="${me.pre !== false ? 'on' : ''}">${me.pre !== false ? '✓ ' : ''}경기 안내</button>
         <button data-pushopt="result" class="${me.result !== false ? 'on' : ''}">${me.result !== false ? '✓ ' : ''}경기 결과</button>
         <button data-pushopt="ticket" class="${me.ticket !== false ? 'on' : ''}">${me.ticket !== false ? '✓ ' : ''}예매 알림</button>
+        <button data-pushopt="fav" class="${me.fav !== false ? 'on' : ''}">${me.fav !== false ? '✓ ' : ''}응원 선수 활약</button>
       </div>
       <button class="btn line" id="pushOff" style="margin-top:10px">이 기기 알림 끄기</button>`
     : `<button class="btn" id="pushOn">🔔 이 기기에서 알림 받기</button>`}
