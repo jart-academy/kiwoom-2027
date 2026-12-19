@@ -1,6 +1,6 @@
 {
  "season": 2027,
- "updatedAt": "2026-12-18T09:44:39.476Z",
+ "updatedAt": "2026-12-19T17:15:35.578Z",
  "published": true,
  "source": "KBO 공식 홈페이지",
  "games": [
@@ -1084,5 +1084,6 @@
    "time": "18:00",
    "status": "scheduled"
   }
- ]
+ ],
+ "pre": []
 }
