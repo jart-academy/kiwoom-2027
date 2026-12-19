@@ -89,7 +89,7 @@ export async function drawRecap(d) {
   const P = 20;
   if (emb) c.drawImage(emb, P, 22, 46, 46 * emb.height / emb.width);
   txt(c, d.month ? `${MON[d.month]} ${d.season} RECAP` : `${d.season} SEASON RECAP`, 76, 36, { size: 10, color: '#f3d68f', spacing: 2.2 });
-  txt(c, d.month ? `${d.month}월 직관 결산` : '우리 가족 직관 결산', 76, 60, { size: 20, weight: 900 });
+  txt(c, d.month ? `${d.month}월 직관 결산` : '우리 직관 결산', 76, 60, { size: 20, weight: 900 });
 
   // 큰 숫자
   const r = d.famR;
@@ -98,7 +98,7 @@ export async function drawRecap(d) {
   c.font = `800 ${fs}px ${NUM}`; const mw = c.measureText(big).width;
   if (mw > 170) fs = Math.max(44, Math.floor(fs * 170 / mw));
   const bw = goldText(c, big, P, 152, fs);
-  txt(c, d.month ? `${d.month}월 가족 직관` : '가족 직관 승률', P + bw + 14, 128, { size: 11, color: '#f0cfd9', spacing: 1 });
+  txt(c, d.month ? `${d.month}월 우리 직관` : '우리 직관 승률', P + bw + 14, 128, { size: 11, color: '#f0cfd9', spacing: 1 });
   txt(c, d.month ? `${r.n}경기 · 승률 ${pctTxt(r)}` : `${r.n}경기 ${wl(r)}`, P + bw + 14, 150, { size: 15, weight: 800, max: W - P - bw - 30 });
 
   // 작은 상자 3개
@@ -122,7 +122,7 @@ export async function drawRecap(d) {
     if (d.best) {
       const b = d.best;
       txt(c, `${md(b.date)} ${b.venue} ${b.opp}전 ${b.our}:${b.their} 승`, P + 11, y + 38, { size: 14, weight: 800, max: 200 });
-      txt(c, b.attend.length === d.per.length ? '가족 모두 함께' : `${b.attend.map(id => d.per.find(p => p.id === id)?.name || id).join('·')} 직관`, P + 11, y + 56, { size: 11, weight: 500, color: '#f0d6dd', max: 200 });
+      txt(c, b.attend.length === d.per.length ? '모두 함께' : `${b.attend.map(id => d.per.find(p => p.id === id)?.name || id).join('·')} 직관`, P + 11, y + 56, { size: 11, weight: 500, color: '#f0d6dd', max: 200 });
     } else txt(c, r.n ? '아직 이긴 직관이 없어요' : '이달엔 직관 기록이 없어요', P + 11, y + 42, { size: 13, weight: 700, max: 200 });
     y += 76;
     if (d.fairy) fairyPill(c, P, y, 220, d.fairy, `${d.month}월 승리 요정 ${d.fairy.name} · ${wl(d.fairy.r)}`);
