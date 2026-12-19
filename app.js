@@ -373,7 +373,7 @@ async function joinDelete() {
   if (S.me === id) { S.me = null; localStorage.removeItem('me'); }
   S.joining = null; S.joinName = null; S.joinColor = null; render();
 }
-function familyCards() {
+function familyCards(part) {
   const list = members(), code = store.data.invite;
   const count = id => S.games.filter(g => g.attend.includes(id) && g.status !== 'canceled').length;
   const invite = store.mode === 'local' ? '' : `<div class="card"><h2>멤버 초대</h2>
@@ -394,7 +394,7 @@ function familyCards() {
     <p class="small" style="margin:0">코드를 바꾸면 새 코드를 아는 사람만 들어올 수 있어요. 이미 들어와 있는 기기는 그대로예요.<br>
     <span class="muted">알림을 쓰고 있다면 GitHub의 FAMILY_PASSWORD 도 새 코드로 바꿔 주세요.</span></p>
     <div style="height:10px"></div><button class="btn line" id="codeChange">코드 바꾸기</button></div>`;
-  return invite + fam + change;
+  return part === 'group' ? fam : invite + change;
 }
 async function shareInvite() {
   const url = location.origin + location.pathname, code = store.data.invite;
@@ -1387,6 +1387,7 @@ function pushCardBody() {
 
 function renderSettings() {
   $('#view').innerHTML = `
+    ${familyCards('group')}
     <div class="card"><h2>나는…</h2>
       ${whoGrid()}
     </div>
@@ -1497,7 +1498,8 @@ document.addEventListener('touchend', e => {
     const i = MONTH_SEQ.indexOf(S.month) + dir;
     if (i >= 0 && i < MONTH_SEQ.length) return goMonth(MONTH_SEQ[i]);
   }
-  goTab(TAB_SEQ[TAB_SEQ.indexOf(S.tab) + dir], dir);
+  // 끝 탭에서 더 밀면 반대쪽 끝으로 (설정 → 일정, 일정 → 설정)
+  goTab(TAB_SEQ[(TAB_SEQ.indexOf(S.tab) + dir + TAB_SEQ.length) % TAB_SEQ.length], dir);
 }, { passive: true });
 
 document.addEventListener('click', async e => {
