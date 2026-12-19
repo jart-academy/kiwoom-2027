@@ -160,6 +160,7 @@ function render() {
   (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, news: renderNews, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
   else if (S.openPlayer) renderPlayerSheet();
+  else if (S.openNews) renderNewsSheet();
   checkCelebrate();
 }
 
@@ -990,12 +991,13 @@ function newsFavs(text) {
 }
 function newsItem(x, club) {
   const text = x.t + ' ' + (x.sum || ''), favs = newsFavs(text), tags = NEWS_TAGS.filter(k => x.t.includes(k)).slice(0, 2);
-  return `<a class="nitem ${favs.length ? 'nfav' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener">
+  return `<button class="nitem ${favs.length ? 'nfav' : ''}" data-news="${esc(x.id)}">
     ${x.img ? `<img class="nthumb" src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
     <span class="grow"><b>${esc(x.t)}</b>
       ${club && x.sum ? `<small class="nsum">${esc(x.sum)}</small>` : ''}
+      ${!club && x.sum ? `<small class="nsum">${esc(x.sum)}</small>` : ''}
       <small class="muted">${club ? '구단 소식' : esc(x.src)} · ${ago(club ? x.d : x.at)}
-        ${favs.map(p => `<span class="ntag star">★ ${esc(p.name)}</span>`).join('')}${tags.map(k => `<span class="ntag">${esc(k)}</span>`).join('')}</small></span></a>`;
+        ${favs.map(p => `<span class="ntag star">★ ${esc(p.name)}</span>`).join('')}${tags.map(k => `<span class="ntag">${esc(k)}</span>`).join('')}</small></span></button>`;
 }
 // 경기 중(시작 30분 전 ~ 5시간 뒤): 네이버 스포츠 실시간 중계로 바로 가기
 const NAVER_TEAM = { 키움: 'WO', SSG: 'SK', 두산: 'OB', KIA: 'HT', 삼성: 'SS', 롯데: 'LT', NC: 'NC', KT: 'KT', 한화: 'HH', LG: 'LG' };
@@ -1008,6 +1010,31 @@ function liveLink(g) {
   const live = now >= start;
   return `<a class="live-btn${mascotOn() ? ' with-m' : ''}" href="https://m.sports.naver.com/game/${id}/relay" target="_blank" rel="noopener"><i></i>${live ? 'LIVE · 실시간 중계 보기' : '곧 시작 · 중계 미리 열기'}</a>`;
 }
+// 기사 미리보기: 사진·제목·요약을 앱 안에서 먼저 보고, 원할 때만 원문(광고 많은 언론사 페이지)으로
+function newsById(id) { const N = S.news || {}; const m = (N.media || []).find(x => x.id === id); if (m) return [m, false]; return [(N.club || []).find(x => x.id === id), true]; }
+function renderNewsSheet() {
+  const [x, club] = newsById(S.openNews);
+  if (!x) return closeNews();
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="sheet nsheet" role="dialog" aria-label="기사 미리보기">
+    <div class="grab"></div>
+    ${x.img ? `<img class="nhero" src="${esc(x.img)}" alt="" onerror="this.remove()">` : ''}
+    <div class="small muted">${club ? '키움 히어로즈 구단 소식' : esc(x.src)} · ${ago(club ? x.d : x.at)}</div>
+    <h3 class="sheet-title ntitle">${esc(x.t)}</h3>
+    ${x.sum ? `<p class="nbody">${esc(x.sum)}</p>` : '<p class="nbody muted">요약이 없는 기사예요. 원문에서 확인해 주세요.</p>'}
+    ${(() => { const f = newsFavs(x.t + ' ' + (x.sum || '')); return f.length ? `<div class="small" style="margin-top:8px">${f.map(p => `<span class="ntag star" style="margin:0 6px 0 0">★ ${esc(p.name)}</span>`).join('')}응원 선수가 나오는 기사예요</div>` : ''; })()}
+    <div class="sec btnrow">
+      <button class="btn line" id="closeNews">닫기</button>
+      <a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>
+    </div>
+    ${club ? '' : '<p class="small muted" style="margin:10px 0 0">원문 페이지는 언론사 광고가 많아요. 아이폰은 주소창 <b>가가</b> → <b>읽기 도우미</b>, 삼성 인터넷은 <b>읽기 모드</b>로 보면 광고 없이 볼 수 있어요.</p>'}
+  </div>`;
+  sheet.hidden = false;
+}
+function closeNews() { S.openNews = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
+function newsSheetClick(e) {
+  if (e.target.id === 'sheet' || e.target.closest('#closeNews')) return closeNews();
+}
 function renderNews() {
   const N = S.news, media = N?.media || [], club = N?.club || [];
   if (!media.length && !club.length) {
@@ -1019,7 +1046,7 @@ function renderNews() {
   $('#view').innerHTML = `
     ${media.length ? `<div class="ptabs"><button data-ntab="media" class="${tab === 'media' ? 'on' : ''}">기사</button><button data-ntab="club" class="${tab === 'club' ? 'on' : ''}">구단 소식</button></div>` : '<div class="fav-head"><b>구단 소식</b></div>'}
     <div class="card nlist">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
-    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : '출처: 구글 뉴스 · 각 언론사 · 누르면 원문으로 이동해요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
+    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : '출처: 각 언론사 · 누르면 미리보기가 열려요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
 }
 
 function renderStandings() {
@@ -1410,7 +1437,7 @@ document.addEventListener('click', async e => {
   if (swiped) { e.preventDefault(); return; }
   const pt = e.target.closest('[data-party]');
   if (pt) { const g = S.games.find(x => x.key === pt.dataset.party); if (g) celebrate(g); return; }
-  if (e.target.closest('#sheet')) return S.openPlayer ? playerSheetClick(e) : sheetClick(e);
+  if (e.target.closest('#sheet')) return S.openNews ? newsSheetClick(e) : S.openPlayer ? playerSheetClick(e) : sheetClick(e);
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.action === 'install') { installPrompt?.prompt(); installPrompt?.userChoice.finally(() => { installPrompt = null; render(); }); return; }
@@ -1445,6 +1472,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'recapMake') return openRecap();
   if (b.dataset.ptab) return goPTab(b.dataset.ptab);
   if (b.dataset.ntab) { S.nTab = b.dataset.ntab; return render(); }
+  if (b.dataset.news) { S.openNews = b.dataset.news; return renderNewsSheet(); }
   if (b.dataset.psort) { S.pSort = b.dataset.psort; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
   if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }

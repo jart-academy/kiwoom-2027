@@ -459,12 +459,52 @@ async function clubNews() {
   }
   return [...out.values()].sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id)).slice(0, 30);
 }
-// 언론 기사: 구글 뉴스 RSS('키움 히어로즈' 검색, 최신순). 제목·언론사·시간·링크만 저장
-async function mediaNews() {
+const rssTag = (s, t) => s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1]?.replace(/^<!\[CDATA\[|\]\]>$/g, '') ?? '';
+const kstStamp = d => { const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`; };
+// 언론 기사 1순위: 빙 뉴스 RSS — 원문 주소·요약·사진을 함께 준다
+async function bingNews() {
+  const q = encodeURIComponent('키움 히어로즈');
+  const xml = await fetch(`https://www.bing.com/news/search?q=${q}&format=rss&setmkt=ko-KR&setlang=ko&qft=sortbydate%3d%221%22`, { headers: UA, signal: AbortSignal.timeout(20000) }).then(r => r.text());
+  const seen = new Set(), items = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const it = m[1], link = unesc(rssTag(it, 'link'));
+    let url = link; try { url = new URL(link).searchParams.get('url') || link; } catch {}
+    const t = unesc(rssTag(it, 'title')), key = t.replace(/\s+/g, '').slice(0, 24);
+    if (!t || seen.has(key) || !/키움|히어로즈/.test(t + rssTag(it, 'description'))) continue;
+    seen.add(key);
+    const d = new Date(rssTag(it, 'pubDate'));
+    let img = unesc(rssTag(it, 'News:Image'));
+    if (img && !/^https?:/.test(img)) img = '';
+    items.push({ id: 'b' + key, t, src: unesc(rssTag(it, 'News:Source')), at: isNaN(d) ? '' : kstStamp(d), ts: isNaN(d) ? 0 : d.getTime(),
+      sum: unesc(rssTag(it, 'description')).slice(0, 220), img, url });
+  }
+  return items.sort((a, b) => b.ts - a.ts).slice(0, 30).map(({ ts, ...x }) => x);
+}
+// 미리보기 보강: 원문 페이지의 공유용 요약(og:description)·대표 사진(og:image). 처음 보는 기사만, 한 번에 6개씩
+async function enrich(items, prev) {
+  const old = new Map((prev || []).map(x => [x.id, x]));
+  const meta = (html, p) => unesc(html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]*content=["']([^"']*)["']`, 'i'))?.[1]
+    || html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${p}["']`, 'i'))?.[1] || '');
+  const one = async x => {
+    const o = old.get(x.id);
+    if (o?.rich) return Object.assign(x, { sum: o.sum || x.sum, img: o.img || x.img, rich: 1 });
+    if (!/^https?:\/\/(?!news\.google\.com)/.test(x.url)) return;
+    try {
+      const html = (await fetch(x.url, { headers: UA, redirect: 'follow', signal: AbortSignal.timeout(8000) }).then(r => r.text())).slice(0, 200000);
+      const d = meta(html, 'og:description') || meta(html, 'description'), im = meta(html, 'og:image');
+      if (d.length > (x.sum || '').length) x.sum = d.slice(0, 220);
+      if (im && /^https?:/.test(im)) x.img = im;
+      x.rich = 1;
+    } catch {}
+  };
+  for (let k = 0; k < items.length; k += 6) await Promise.all(items.slice(k, k + 6).map(one));
+  return items;
+}
+// 언론 기사 2순위: 구글 뉴스 RSS('키움 히어로즈' 검색, 최신순). 제목·언론사·시간·링크만
+async function googleNews() {
   const q = encodeURIComponent('"키움 히어로즈" OR 키움히어로즈 when:7d');
+  const tag = rssTag, kst = kstStamp;
   const xml = await fetch(`https://news.google.com/rss/search?q=${q}&hl=ko&gl=KR&ceid=KR:ko`, { headers: UA, signal: AbortSignal.timeout(20000) }).then(r => r.text());
-  const tag = (s, t) => s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1]?.replace(/^<!\[CDATA\[|\]\]>$/g, '') ?? '';
-  const kst = d => { const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`; };
   const seen = new Set(), items = [];
   for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1], src = unesc(tag(it, 'source'));
@@ -479,10 +519,18 @@ async function mediaNews() {
   if (!items.length) console.log('news: 기사 RSS 비어 있음', xml.slice(0, 120));
   return items.sort((a, b) => b.ts - a.ts).slice(0, 30).map(({ ts, ...x }) => x);
 }
+async function mediaNews(prev) {
+  let list = await bingNews().catch(e => { console.log('news: 빙 실패', e.message); return []; });
+  console.log(`news: 빙 기사 ${list.length}개`);
+  if (list.length < 5) list = await googleNews().catch(e => { console.log('news: 구글 실패', e.message); return []; });
+  await enrich(list, prev);
+  console.log(`news: 요약 ${list.filter(x => x.sum).length}개 · 사진 ${list.filter(x => x.img).length}개`);
+  return list;
+}
 async function updateNews() {
-  const [club, media] = await Promise.all([clubNews().catch(e => { console.log('news: 구단 소식 실패', e.message); return []; }),
-    mediaNews().catch(e => { console.log('news: 기사 실패', e.message); return []; })]);
   const prev = JSON.parse(await readFile(out('news.json'), 'utf8').catch(() => '{}'));
+  const [club, media] = await Promise.all([clubNews().catch(e => { console.log('news: 구단 소식 실패', e.message); return []; }),
+    mediaNews(prev.media).catch(e => { console.log('news: 기사 실패', e.message); return []; })]);
   if (!club.length && !media.length) throw new Error('소식이 비어 있음');
   const data = { updatedAt: nowIso(), club: club.length ? club : prev.club || [], media: media.length ? media : prev.media || [] };
   await save('news.json', data, ['club', 'media']);

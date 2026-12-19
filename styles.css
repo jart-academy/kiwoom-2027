@@ -740,3 +740,10 @@ button.medal-card:active { transform: scale(.97); }
 .live-btn i { width: 9px; height: 9px; border-radius: 50%; background: #ff3b4e; box-shadow: 0 0 0 0 rgba(255,59,78,.7); animation: livePulse 1.4s infinite; }
 @keyframes livePulse { 70% { box-shadow: 0 0 0 9px rgba(255,59,78,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,78,0); } }
 .live-btn.with-m { margin-right: 108px; }
+/* 기사 미리보기 */
+button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
+.nlist button.nitem:last-child { border-bottom: 0; }
+.nsheet .nhero { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; margin: 4px 0 12px; background: var(--line); }
+.nsheet .ntitle { font-size: 19px; line-height: 1.4; margin: 6px 0 10px; }
+.nsheet .nbody { font-size: 15px; line-height: 1.7; margin: 0; }
+.nsheet .btnrow a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
