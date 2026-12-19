@@ -424,20 +424,30 @@ async function clubNews() {
   return [...out.values()].sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id)).slice(0, 30);
 }
 // 네이버 스포츠 '키움' 팀 기사 목록 (최근 며칠). 응답 모양이 바뀌면 로그만 남기고 건너뛴다
+function naverItem(a) {
+  const oid = a.oid || a.officeId, aid = a.aid || a.articleId;
+  if (!oid || !aid) return null;
+  return { id: `${oid}-${aid}`, t: unesc(a.title), src: a.officeName || a.office?.name || '', at: a.datetime || a.dateTime || a.serviceDatetime || a.createdAt || '',
+    sum: unesc(a.subContent || a.summary || '').slice(0, 120), img: a.thumbnail || a.thumbnailUrl || a.imageUrl || '', url: `https://m.sports.naver.com/kbaseball/article/${oid}/${aid}` };
+}
 async function mediaNews() {
   const ymd = n => kstDate(-n).replace(/-/g, '');
+  const H = { ...UA, Referer: 'https://m.sports.naver.com/kbaseball/news', Origin: 'https://m.sports.naver.com', Accept: 'application/json' };
   const items = new Map();
-  for (let n = 0; n < 4 && items.size < 30; n++) {
-    const url = `https://sports.news.naver.com/kbaseball/news/list?isphoto=N&type=team&team=WO&date=${ymd(n)}&page=1`;
-    const r = await fetch(url, { headers: { ...UA, Referer: 'https://sports.news.naver.com/kbaseball/news/index' }, signal: AbortSignal.timeout(15000) });
-    const text = await r.text();
-    let j; try { j = JSON.parse(text); } catch { console.log('news: 네이버 응답이 JSON 아님', r.status, text.slice(0, 120)); break; }
-    for (const a of j.list || []) {
-      const id = `${a.oid}-${a.aid}`;
-      if (!a.oid || !a.aid || items.has(id)) continue;
-      items.set(id, { id, t: unesc(a.title), src: a.officeName || '', at: a.datetime || '', sum: unesc(a.subContent).slice(0, 120),
-        img: a.thumbnail || '', url: `https://m.sports.naver.com/kbaseball/article/${a.oid}/${a.aid}` });
+  for (let n = 0; n < 5 && items.size < 30; n++) {
+    const urls = [`https://api-gw.sports.naver.com/news/articles/kbaseball?sort=latest&date=${ymd(n)}&team=WO&isPhoto=N&page=1&pageSize=30`,
+      `https://api-gw.sports.naver.com/news/articles/kbaseball/team/WO?sort=latest&date=${ymd(n)}&isPhoto=N&page=1&pageSize=30`];
+    let list = null;
+    for (const url of urls) {
+      const r = await fetch(url, { headers: H, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: e.message, text: async () => '' }));
+      const text = await r.text();
+      let j; try { j = JSON.parse(text); } catch { if (n === 0) console.log('news: JSON 아님', r.status, url.split('?')[0], text.slice(0, 80)); continue; }
+      list = j.result?.newsList || j.result?.list || j.result?.articles || j.list || j.newsList || null;
+      if (n === 0) console.log('news: 응답', url.split('?')[0], Object.keys(j.result || j).join(','), list?.[0] ? Object.keys(list[0]).join(',') : '(목록 없음)');
+      if (list) break;
     }
+    if (!list) break;
+    for (const a of list) { const x = naverItem(a); if (x && !items.has(x.id)) items.set(x.id, x); }
   }
   return [...items.values()].slice(0, 30);
 }
