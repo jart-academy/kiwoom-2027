@@ -2,24 +2,25 @@
  "jobs": {
   "results": {
    "ok": true,
-   "lastOk": "2026-12-19T00:04:19.192Z"
+   "lastOk": "2026-12-19T00:08:44.195Z"
   },
   "standings": {
    "ok": true,
-   "lastOk": "2026-12-19T00:04:19.407Z"
+   "lastOk": "2026-12-19T00:08:44.380Z"
   },
   "players": {
    "ok": true,
-   "lastOk": "2026-12-19T00:04:33.701Z"
+   "lastOk": "2026-12-19T00:08:57.794Z"
   },
   "box": {
    "ok": true,
-   "lastOk": "2026-12-19T00:04:33.702Z"
+   "lastOk": "2026-12-19T00:08:57.795Z"
   },
   "push": {
-   "ok": true,
-   "lastOk": "2026-12-19T00:04:33.702Z"
+   "ok": false,
+   "lastOk": "2026-12-19T00:04:33.702Z",
+   "error": "가족 계정 로그인 실패: INVALID_LOGIN_CREDENTIALS"
   }
  },
- "checkedAt": "2026-12-19T00:04:33.702Z"
+ "checkedAt": "2026-12-19T00:08:57.945Z"
 }
