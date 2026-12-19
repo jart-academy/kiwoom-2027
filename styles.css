@@ -693,3 +693,13 @@ button.medal-card:active { transform: scale(.97); }
 .recap-box .btnrow { margin-top: 14px; }
 .recap-box .linkbtn { color: #f3d68f; }
 .mrow .mini-sp { width: 44px; }
+/* 기록 없는 선수 (2군·신인) */
+.plist.others .orow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.plist.others .orow:last-child { border-bottom: 0; }
+.plist.others .orow .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.plist.others .orow small { flex-basis: 100%; }
+.farm { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: var(--line); color: var(--muted); }
+.prof { display: grid; gap: 8px; }
+.prof div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: baseline; }
+.prof small { color: var(--muted); }
+.prof b { font-weight: 600; font-size: 14px; }

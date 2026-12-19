@@ -252,9 +252,13 @@ async function updatePlayers() {
   };
   for (let k = 0; k < jobs.length; k += 4) await Promise.all(jobs.slice(k, k + 4).map(one));
   if (!hitters.length && !pitchers.length) throw new Error('선수 기록이 비어 있음');
-  const data = { season, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', hitters, pitchers };
-  await save('players.json', data, ['hitters', 'pitchers']);
-  console.log(`players: ${season}시즌 타자 ${hitters.length}명, 투수 ${pitchers.length}명`);
+  // 등록 명단에 있지만 1군 기록이 없는 선수(2군·신인·복귀 등): 이름·등번호·포지션·프로필만
+  const have = new Set([...hitters, ...pitchers].map(p => p.id));
+  const others = ros.filter(r => r.id && !have.has(r.id)).map(r => ({ id: r.id, no: r['등번호'] || '', name: r['선수명'], pos: r['포지션'] || '',
+    born: r['생년월일'] || '', body: r['체격'] || '', school: r['출신교'] || '', farm: r['팀명'] !== TEAM }));
+  const data = { season, updatedAt: nowIso(), source: 'KBO 공식 홈페이지', hitters, pitchers, others };
+  await save('players.json', data, ['hitters', 'pitchers', 'others']);
+  console.log(`players: ${season}시즌 타자 ${hitters.length}명, 투수 ${pitchers.length}명, 기록 없는 선수 ${others.length}명`);
 }
 
 /* ---------------- 박스스코어 (끝난 키움 경기마다 data/box/날짜-번째.json 한 번 저장) ---------------- */

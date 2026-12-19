@@ -1043,7 +1043,12 @@ function recentHtml(p, isHit) {
 }
 // 응원 선수: store.data.fav[가족][선수id] = true (가족 공유)
 const favBy = id => memberIds().filter(m => store.data.fav?.[m]?.[id]);
-const findPlayer = id => { const P = S.players; const h = P?.hitters.find(q => q.id === id); return h ? [h, true] : [P?.pitchers.find(q => q.id === id), false]; };
+const findPlayer = id => { const P = S.players; const h = P?.hitters.find(q => q.id === id); if (h) return [h, true];
+  const t = P?.pitchers.find(q => q.id === id); return t ? [t, false] : [P?.others?.find(q => q.id === id), null]; };
+// 기록 없는 선수(2군·신인 등) 한 줄 소개
+const bornYear = p => p.born ? p.born.slice(0, 4) + '년생' : '';
+const height = p => p.body?.match(/\d+cm/)?.[0] || '';
+const profileLine = p => [p.pos, bornYear(p), height(p)].filter(Boolean).join(' · ');
 function favStrip() {
   const ids = [...new Set(memberIds().flatMap(m => Object.keys(store.data.fav?.[m] || {})))];
   const items = ids.map(findPlayer).filter(([p]) => p);
@@ -1052,17 +1057,45 @@ function favStrip() {
     <button class="fav" data-pid="${esc(p.id)}">
       ${faceOf(p, 'pface', S.players.season)}
       <b>${esc(p.name)}</b>
-      <span class="num">${isHit ? `${esc(p.AVG)} · ${p.HR}HR` : `${esc(p.ERA)} · ${p.W}W`}</span>
+      <span class="num">${isHit === null ? esc(p.pos) : isHit ? `${esc(p.AVG)} · ${p.HR}HR` : `${esc(p.ERA)} · ${p.W}W`}</span>
       <span class="dots">${dotsOf(favBy(p.id))}</span>
     </button>`).join('')}</div>`;
+}
+// 1군 기록이 없는 선수: 프로필만
+function renderProfileSheet(p) {
+  const P = S.players, kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const age = p.born ? +kst.slice(0, 4) - +p.born.slice(0, 4) - (kst.slice(5) < p.born.slice(5) ? 1 : 0) : null;  // 만 나이
+  const rows = [['포지션', p.pos], ['소속', p.farm ? '고양 히어로즈 (퓨처스)' : '키움 히어로즈 (1군 등록)'], ['생년월일', p.born ? `${p.born.replace(/-/g, '.')} (만 ${age}세)` : ''], ['체격', p.body], ['출신교', p.school]].filter(([, v]) => v);
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="sheet psheet" role="dialog" aria-label="${esc(p.name)} 프로필">
+    <div class="grab"></div>
+    <div class="phead">
+      ${faceOf(p, 'pface big', P.season)}
+      <div class="grow">
+        <div class="small muted">키움 히어로즈 · ${esc(p.pos)}${p.farm ? ' · 고양(2군)' : ''}</div>
+        <h3 class="sheet-title">${p.no ? `<span class="pno num">${esc(p.no)}</span>` : ''}${esc(p.name)}</h3>
+        <div class="small muted">아직 1군 기록이 없어요</div>
+      </div>
+    </div>
+    <div class="fav-row">
+      <button class="fav-btn ${favBy(p.id).includes(S.me) ? 'on' : ''}" id="favBtn">${favBy(p.id).includes(S.me) ? `★ ${esc(nameOf(S.me))}의 응원 선수` : `☆ ${esc(nameOf(S.me))} 응원 선수로`}</button>
+      ${favBy(p.id).filter(m => m !== S.me).map(m => `<span class="fav-who">${av(m, 'av sm')}${esc(nameOf(m))}도 응원해요</span>`).join('')}
+    </div>
+    <div class="sec"><span class="lbl">프로필</span>
+      <div class="prof">${rows.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
+    </div>
+    <p class="small muted" style="text-align:center;margin-top:14px">1군 경기에 나오면 기록이 자동으로 생겨요 · 출처: ${esc(P.source || 'KBO 공식 홈페이지')}</p>
+    <div class="sec"><button class="btn" id="closePlayer">닫기</button></div>
+  </div>`;
+  sheet.hidden = false;
 }
 function openPlayer(id) { S.openPlayer = id; renderPlayerSheet(); }
 function closePlayer() { S.openPlayer = null; const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
 function renderPlayerSheet() {
   const P = S.players; if (!P) return;
-  let p = P.hitters.find(q => q.id === S.openPlayer), isHit = true;
-  if (!p) { p = P.pitchers.find(q => q.id === S.openPlayer); isHit = false; }
+  const [p, isHit] = findPlayer(S.openPlayer);
   if (!p) return closePlayer();
+  if (isHit === null) return renderProfileSheet(p);
   const keys = isHit ? ['AVG', 'HR', 'RBI', 'OPS'] : ['ERA', 'W', 'K', 'WHIP'];
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="sheet psheet" role="dialog" aria-label="${esc(p.name)} 기록">
@@ -1098,6 +1131,19 @@ function playerSheetClick(e) {
   }
 }
 
+function othersHtml(isHit) {
+  const o = (S.players.others || []).filter(p => (p.pos === '투수') !== isHit)
+    .sort((a, b) => a.farm - b.farm || (+a.no || 999) - (+b.no || 999));
+  if (!o.length) return '';
+  return `<div class="row between plist-head"><b>기록 없는 ${isHit ? '타자' : '투수'} ${o.length}명</b><span class="small muted">2군·신인 등 1군 기록 전</span></div>
+    <div class="card plist others">${o.map(p => `
+      <button class="orow" data-pid="${esc(p.id)}">
+        <span class="pface-wrap">${faceOf(p, 'pface', S.players.season)}<span class="pno num">${p.no ? esc(p.no) : '-'}</span></span>
+        <span class="grow"><b class="pn">${esc(p.name)}</b>${p.farm ? '<span class="farm">고양</span>' : ''}${favBy(p.id).length ? `<span class="dots fav-dots">${dotsOf(favBy(p.id))}</span>` : ''}
+          <small class="muted">${esc(profileLine(p))}</small></span>
+      </button>`).join('')}
+    </div>`;
+}
 function renderPlayers() {
   const P = S.players;
   if (!P?.hitters?.length && !P?.pitchers?.length) {
@@ -1144,6 +1190,7 @@ function renderPlayers() {
         <div class="pstats" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(k => `<div class="${k === sort ? 'on' : ''}"><small>${k}</small><b class="num">${esc(show(p, k))}</b></div>`).join('')}</div>
       </button>`).join('')}
     </div>
+    ${othersHtml(isHit)}
     <p class="small muted" style="text-align:center">출처: ${esc(P.source || 'KBO 공식 홈페이지')}</p>`;
 }
 
