@@ -225,7 +225,9 @@ async function updatePlayers() {
   ];
   const byId = rows => new Map(rows.map(r => [r.id, r]));
   const B2 = byId(h2), RUN = byId(run), P2 = byId(p2), NO = new Map(ros.map(r => [r.id, r['등번호'] || '']));
-  const hitters = h1.map(r => {
+  // 투수가 대주자·수비로만 나온 경우(타석 0)는 타자 목록에서 뺀다
+  const pitcherIds = new Set(p1.map(r => r.id));
+  const hitters = h1.filter(r => !(pitcherIds.has(r.id) && !int(r.PA))).map(r => {
     const b = B2.get(r.id) || {}, s = RUN.get(r.id) || {};
     return { id: r.id, no: NO.get(r.id) || '', name: r['선수명'], G: int(r.G), PA: int(r.PA), AVG: rate(r.AVG), HR: int(r.HR), RBI: int(r.RBI),
       OBP: rate(b.OBP), SLG: rate(b.SLG), OPS: rate(b.OPS), SB: int(s.SB),
