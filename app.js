@@ -1462,6 +1462,7 @@ let swipe = null, swiped = false;
 const TAB_SEQ = ['schedule', 'stats', 'players', 'standings', 'news', 'settings'];
 function goTab(to, dir) {
   if (!TAB_SEQ.includes(to) || to === S.tab) return;
+  if (to === 'schedule') S.month = null;  // 일정 탭에 들어오면 이번 달부터
   S.tab = to; localStorage.setItem('tab', to); window.scrollTo(0, 0); render();
   const v = $('#view'); v.classList.remove('from-r', 'from-l'); void v.offsetWidth; v.classList.add(dir > 0 ? 'from-r' : 'from-l');
   setTimeout(() => v.classList.remove('from-r', 'from-l'), 320);
@@ -1512,7 +1513,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.action === 'install') { installPrompt?.prompt(); installPrompt?.userChoice.finally(() => { installPrompt = null; render(); }); return; }
   if (b.dataset.action === 'open-ext') return openExternally();
   if (b.dataset.action === 'install-hide') { prefs.installHidden = true; savePrefs(); toast('설정 → 앱 설치에서 언제든 설치할 수 있어요'); return render(); }
-  if (b.dataset.tab) { S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
+  if (b.dataset.tab) { if (b.dataset.tab === 'schedule') S.month = null; S.tab = b.dataset.tab; localStorage.setItem('tab', S.tab); window.scrollTo(0, 0); return render(); }
   if (b.id === 'meBtn') { S.me = null; return render(); }
   if (b.dataset.join) { if (b.dataset.join !== 'new' && !canEdit(b.dataset.join)) return; S.joining = b.dataset.join; S.joinName = null; S.joinColor = null; window.scrollTo(0, 0); return render(); }
   if (b.dataset.color) { S.joinColor = +b.dataset.color; return renderJoin(); }
