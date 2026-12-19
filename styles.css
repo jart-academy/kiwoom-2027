@@ -708,3 +708,17 @@ button.medal-card:active { transform: scale(.97); }
 .pswipe.from-r { animation: slideR .28s ease-out; }
 .pswipe.from-l { animation: slideL .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .pswipe.from-r, .pswipe.from-l { animation: none; } }
+/* 소식 탭 */
+.tabs button { min-width: 0; }
+.nlist { padding: 4px 14px; }
+.nitem { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.nitem:last-child { border-bottom: 0; }
+.nitem .grow { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.nitem b { font-size: 14.5px; line-height: 1.4; font-weight: 700; }
+.nitem .nsum { color: var(--muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nthumb { width: 76px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
+.ntag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 10.5px; font-weight: 800; background: var(--line); color: var(--muted); }
+.ntag.star { background: rgba(224,180,91,.25); color: var(--bur); }
+[data-theme="dark"] .ntag.star { color: #f3d68f; }
+.nitem.nfav b { color: var(--bur); }
+[data-theme="dark"] .nitem.nfav b { color: #f3d68f; }

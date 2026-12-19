@@ -407,10 +407,54 @@ async function sendPush() {
   console.log(`push: 알림 ${msgs.length}건 · ${n}번 보냄`);
 }
 
+/* ---------------- 소식: 언론 기사(네이버 스포츠, 제목·링크만) + 구단 소식(히어로즈 공식 홈페이지) ---------------- */
+const HEROES = 'https://heroesbaseball.co.kr';
+const unesc = t => String(t ?? '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+async function clubNews() {
+  let html = '';
+  for (let k = 0; k < 5 && !html.includes('view.do?num='); k++) {  // 가끔 503 이 와서 몇 번 다시 시도
+    if (k) await new Promise(r => setTimeout(r, 2000));
+    html = await fetch(`${HEROES}/story/heroesNews/list.do`, { headers: UA, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.text() : '').catch(() => '');
+  }
+  const out = new Map();
+  for (const m of html.matchAll(/<a href="view\.do\?num=(\d+)">([\s\S]*?)<\/a>(?:<\/h4>)?\s*<span>(\d{4}\.\d{2}\.\d{2})<\/span>(?:\s*<p><a[^>]*>([\s\S]*?)<\/a>)?/g)) {
+    const [, num, t, d, sum] = m;
+    if (!out.has(num)) out.set(num, { id: 'c' + num, t: unesc(t), d: d.replace(/\./g, '-'), sum: unesc(sum).slice(0, 120), url: `${HEROES}/story/heroesNews/view.do?num=${num}` });
+  }
+  return [...out.values()].sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id)).slice(0, 30);
+}
+// 네이버 스포츠 '키움' 팀 기사 목록 (최근 며칠). 응답 모양이 바뀌면 로그만 남기고 건너뛴다
+async function mediaNews() {
+  const ymd = n => kstDate(-n).replace(/-/g, '');
+  const items = new Map();
+  for (let n = 0; n < 4 && items.size < 30; n++) {
+    const url = `https://sports.news.naver.com/kbaseball/news/list?isphoto=N&type=team&team=WO&date=${ymd(n)}&page=1`;
+    const r = await fetch(url, { headers: { ...UA, Referer: 'https://sports.news.naver.com/kbaseball/news/index' }, signal: AbortSignal.timeout(15000) });
+    const text = await r.text();
+    let j; try { j = JSON.parse(text); } catch { console.log('news: 네이버 응답이 JSON 아님', r.status, text.slice(0, 120)); break; }
+    for (const a of j.list || []) {
+      const id = `${a.oid}-${a.aid}`;
+      if (!a.oid || !a.aid || items.has(id)) continue;
+      items.set(id, { id, t: unesc(a.title), src: a.officeName || '', at: a.datetime || '', sum: unesc(a.subContent).slice(0, 120),
+        img: a.thumbnail || '', url: `https://m.sports.naver.com/kbaseball/article/${a.oid}/${a.aid}` });
+    }
+  }
+  return [...items.values()].slice(0, 30);
+}
+async function updateNews() {
+  const [club, media] = await Promise.all([clubNews().catch(e => { console.log('news: 구단 소식 실패', e.message); return []; }),
+    mediaNews().catch(e => { console.log('news: 기사 실패', e.message); return []; })]);
+  const prev = JSON.parse(await readFile(out('news.json'), 'utf8').catch(() => '{}'));
+  if (!club.length && !media.length) throw new Error('소식이 비어 있음');
+  const data = { updatedAt: nowIso(), club: club.length ? club : prev.club || [], media: media.length ? media : prev.media || [] };
+  await save('news.json', data, ['club', 'media']);
+  console.log(`news: 기사 ${media.length}개, 구단 소식 ${club.length}개`);
+}
+
 // 실행할 때마다 data/status.json 에 작업별 성공·실패를 남긴다.
 // 앱은 이걸 보고 업데이트가 멈췄는지 알려 주고, 매일 커밋이 생겨 GitHub 예약 실행도 꺼지지 않는다.
 let failed = 0;
-const jobs = [['results', updateResults], ['standings', updateStandings], ['players', updatePlayers], ['box', updateBoxScores], ['push', sendPush]];
+const jobs = [['results', updateResults], ['standings', updateStandings], ['players', updatePlayers], ['box', updateBoxScores], ['news', updateNews], ['push', sendPush]];
 const status = JSON.parse(await readFile(out('status.json'), 'utf8').catch(() => '{}'));
 status.jobs ||= {};
 for (const [name, job] of jobs) {

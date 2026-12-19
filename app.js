@@ -133,8 +133,8 @@ async function loadJSON(path) {
   } catch { return null; }
 }
 async function loadAuto() {
-  const [a, s, p, u] = await Promise.all(['results', 'standings', 'players', 'status'].map(f => loadJSON(`data/${f}.json`)));
-  S.auto = a; S.standings = s; S.players = p; S.upd = u; S.autoLoaded = true;
+  const [a, s, p, u, n] = await Promise.all(['results', 'standings', 'players', 'status', 'news'].map(f => loadJSON(`data/${f}.json`)));
+  S.auto = a; S.standings = s; S.players = p; S.upd = u; S.news = n; S.autoLoaded = true;
   recompute(); render();
 }
 
@@ -157,7 +157,7 @@ function render() {
   if (S.autoJoin && members().length) { S.autoJoin = false; if (S.joining === 'new' && !S.joinName) S.joining = null; }
   if (!S.me || !memberIds().includes(S.me)) { if (!members().length) { S.joining = 'new'; S.autoJoin = true; } else if (!S.joining) return renderWho(); }
   if (S.joining) return renderJoin();
-  (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, settings: renderSettings })[S.tab] || renderSchedule)();
+  (({ schedule: renderSchedule, stats: renderStats, players: renderPlayers, standings: renderStandings, news: renderNews, settings: renderSettings })[S.tab] || renderSchedule)();
   if (S.openKey) renderSheet();
   else if (S.openPlayer) renderPlayerSheet();
   checkCelebrate();
@@ -940,6 +940,45 @@ function vsCard(st) {
         <span class="vs-rec num ${r.w > r.l ? 'up' : r.w < r.l ? 'down' : ''}">${vsTxt(r)}</span></div>`; }).join('')}</div>
     <p class="small muted" style="margin-bottom:0">막대는 키움이 이긴 비율이에요 (무승부 제외)</p></div>`;
 }
+/* ---------------- 소식: 기사(네이버 스포츠 링크) · 구단 소식(공식 홈페이지) ---------------- */
+const NEWS_TAGS = ['트레이드', 'FA', '영입', '계약', '연봉', '부상', '복귀', '선발', '신인', '방출', '은퇴', '코치', '감독', '결혼'];
+function ago(s) {
+  // "2026.12.19 10:23" 또는 "2026-12-19"
+  const m = String(s).match(/(\d{4})[.-](\d{2})[.-](\d{2})(?:\D+(\d{2}):(\d{2}))?/);
+  if (!m) return esc(s);
+  const t = Date.UTC(+m[1], m[2] - 1, +m[3], (+m[4] || 0) - 9, +m[5] || 0), d = (Date.now() - t) / 60000;
+  if (m[4] && d < 60) return `${Math.max(1, Math.round(d))}분 전`;
+  if (m[4] && d < 1440) return `${Math.round(d / 60)}시간 전`;
+  return `${+m[2]}/${+m[3]}`;
+}
+function newsFavs(text) {
+  const P = S.players; if (!P) return [];
+  const ids = new Set(memberIds().flatMap(m => Object.keys(store.data.fav?.[m] || {})));
+  return [...ids].map(id => findPlayer(id)[0]).filter(p => p && p.name.length > 1 && text.includes(p.name));
+}
+function newsItem(x, club) {
+  const text = x.t + ' ' + (x.sum || ''), favs = newsFavs(text), tags = NEWS_TAGS.filter(k => x.t.includes(k)).slice(0, 2);
+  return `<a class="nitem ${favs.length ? 'nfav' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener">
+    ${x.img ? `<img class="nthumb" src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+    <span class="grow"><b>${esc(x.t)}</b>
+      ${club && x.sum ? `<small class="nsum">${esc(x.sum)}</small>` : ''}
+      <small class="muted">${club ? '구단 소식' : esc(x.src)} · ${ago(club ? x.d : x.at)}
+        ${favs.map(p => `<span class="ntag star">★ ${esc(p.name)}</span>`).join('')}${tags.map(k => `<span class="ntag">${esc(k)}</span>`).join('')}</small></span></a>`;
+}
+function renderNews() {
+  const N = S.news, media = N?.media || [], club = N?.club || [];
+  if (!media.length && !club.length) {
+    $('#view').innerHTML = `<div class="card"><h2>소식</h2><div class="empty">${mEmpty('sd3')}소식을 불러오는 중이에요.<br>하루 몇 번 자동으로 업데이트돼요.</div></div>`;
+    return;
+  }
+  const tab = S.nTab === 'club' || !media.length ? 'club' : 'media';
+  const list = tab === 'club' ? club : media;
+  $('#view').innerHTML = `
+    ${media.length ? `<div class="ptabs"><button data-ntab="media" class="${tab === 'media' ? 'on' : ''}">기사</button><button data-ntab="club" class="${tab === 'club' ? 'on' : ''}">구단 소식</button></div>` : '<div class="fav-head"><b>구단 소식</b></div>'}
+    <div class="card nlist">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
+    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : '출처: 네이버 스포츠 · 누르면 원문으로 이동해요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
+}
+
 function renderStandings() {
   const st = S.standings;
   const rec = record(S.games);
@@ -1358,6 +1397,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.recap) { S.recapSel = b.dataset.recap; return render(); }
   if (b.id === 'recapMake') return openRecap();
   if (b.dataset.ptab) return goPTab(b.dataset.ptab);
+  if (b.dataset.ntab) { S.nTab = b.dataset.ntab; return render(); }
   if (b.dataset.psort) { S.pSort = b.dataset.psort; return render(); }
   if (b.id === 'logout') { if (confirm('로그아웃할까요?')) await store.logout(); return; }
   if (b.id === 'reload') { await loadAuto(); return toast('새로고침 완료'); }
