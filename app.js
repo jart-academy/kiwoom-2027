@@ -483,7 +483,7 @@ function renderSchedule() {
           <div class="eyebrow gold">${opener ? `OPENING DAY · ${SEASON} 개막전` : 'NEXT GAME'}${next.home ? ' · 고척 홈' : ' · 원정'}</div>
           <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
-          ${opener ? `<div class="hero-sp">🎉 개막까지 <b>${dd}일</b> 남았어요${dd > 13 ? ` · 약 ${Math.round(dd / 7)}주` : ''}</div>` : ''}
+          ${opener ? `<div class="hero-sp">🎉 ${dd > 13 ? `약 <b>${Math.round(dd / 7)}주</b> 뒤 개막!` : '곧 개막!'} 직관 계획 세워 볼까요?</div>` : ''}
           ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
         <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>${mImg(dayPose(), 'hero-m')}</div>
