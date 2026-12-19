@@ -254,6 +254,9 @@ async function updatePlayers() {
   };
   for (let k = 0; k < jobs.length; k += 4) await Promise.all(jobs.slice(k, k + 4).map(one));
   if (!hitters.length && !pitchers.length) throw new Error('선수 기록이 비어 있음');
+  // 기록은 있지만 지금 등록 명단에 없는 선수(방출·이적·은퇴·군 입대 등) 표시
+  const onRoster = new Set(ros.map(r => r.id));
+  if (onRoster.size > 30) for (const p of [...hitters, ...pitchers]) if (!onRoster.has(p.id)) p.left = true;
   // 등록 명단에 있지만 1군 기록이 없는 선수(2군·신인·복귀 등): 이름·등번호·포지션·프로필만
   const have = new Set([...hitters, ...pitchers].map(p => p.id));
   const others = ros.filter(r => r.id && !have.has(r.id)).map(r => ({ id: r.id, no: r['등번호'] || '', name: r['선수명'], pos: r['포지션'] || '',

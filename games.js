@@ -68,7 +68,7 @@ function finalize(x, u, extra) {
   const makeup = Object.entries(extra).find(([, e]) => e.from === x.key)?.[0];
   return {
     ...x, status, result, our, their, src,
-    attend, memo: u.memo || '', movedTo: makeup ? makeup.split('|')[0] : null,
+    attend, memo: u.memo || '', seat: u.seat || '', price: +u.price || 0, movedTo: makeup ? makeup.split('|')[0] : null,
     time: x.auto?.time || null, sp: x.auto?.sp || null, manual: u,
   };
 }

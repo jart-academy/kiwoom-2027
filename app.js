@@ -270,9 +270,19 @@ const ownerOf = () => store.data.owner?.member;
 const isOwner = () => store.mode === 'local' || !store.data.owner || store.data.owner.device === pushId();
 const canEdit = id => isOwner() || id === S.me;
 // 예전에 만든 그룹(방장 없음): 1번 멤버가 자기 기기에서 열면 그 기기가 방장 기기가 된다
+// 방장을 넘겨받은 사람(기기 미정)은 그 사람이 처음 여는 기기가 방장 기기가 된다
 function claimOwner() {
-  if (store.mode === 'local' || store.data.owner || store.status !== 'synced' || !S.me) return;
-  if (members()[0]?.id === S.me) store.patch({ owner: { member: S.me, device: pushId() } }).catch(() => {});
+  if (store.mode === 'local' || store.status !== 'synced' || !S.me) return;
+  const o = store.data.owner;
+  if (o ? (!o.device && o.member === S.me) : members()[0]?.id === S.me) store.patch({ owner: { member: S.me, device: pushId() } }).catch(() => {});
+}
+async function passOwner(to) {
+  if (!isOwner() || store.mode === 'local') return;
+  const self = to === S.me;
+  if (!confirm(self ? '방장 권한을 내 다른 기기로 옮길까요?\n새 기기에서 앱을 열고 내 이름을 고르면 그 기기가 방장 기기가 돼요.\n(이 기기에서는 방장 기능이 사라져요)'
+    : `${nameOf(to)}님에게 방장을 넘길까요?\n${nameOf(to)}님이 앱을 열면 그 기기가 방장 기기가 돼요.`)) return;
+  await save({ owner: { member: to, device: null } }, self ? '새 기기에서 앱을 열어 주세요' : `${nameOf(to)}님에게 방장을 넘겼어요`);
+  S.passOwner = false; render();
 }
 const nameOf = id => members().find(x => x.id === id)?.name ?? id ?? '';
 const mc = m => 'm' + (members().find(x => x.id === m)?.color ?? 0);
@@ -373,7 +383,12 @@ function familyCards() {
     : `<p class="small muted">이 기기에서 한 번 더 로그인하거나 아래에서 코드를 새로 정하면 여기에 코드가 보여요.</p>`}</div>`;
   const fam = `<div class="card"><div class="row between"><h2 style="margin:0">우리 그룹</h2><span class="small muted">${list.length}명</span></div>
     ${list.map(x => `<div class="mrow">${av(x.id)}<b>${esc(x.name)}${x.id === ownerOf() ? ' <span title="방장">👑</span>' : ''}${x.id === S.me ? ' <span class="small muted">(나)</span>' : ''}</b><span class="small muted">직관 ${count(x.id)}경기</span>${canEdit(x.id) ? `<button class="btn ghost mini" data-join="${esc(x.id)}">수정</button>` : '<span class="mini-sp"></span>'}</div>`).join('')}
-    <p class="small muted" style="margin-bottom:0">이름이나 색을 바꿔도 직관 기록은 그대로 따라가요.${isOwner() ? '' : ' 다른 멤버 수정·빼기와 코드 바꾸기는 방장 👑만 할 수 있어요.'}</p></div>`;
+    <p class="small muted" style="margin-bottom:0">이름이나 색을 바꿔도 직관 기록은 그대로 따라가요.${isOwner() ? '' : ' 다른 멤버 수정·빼기와 코드 바꾸기는 방장 👑만 할 수 있어요.'}</p>
+    ${store.data.owner && !store.data.owner.device ? `<p class="small" style="margin:8px 0 0">👑 ${esc(nameOf(store.data.owner.member))}님이 앱을 열면 방장 기기가 정해져요.</p>` : ''}
+    ${isOwner() && store.mode !== 'local' && store.data.owner ? (S.passOwner
+      ? `<div class="lbl2" style="margin-top:12px">누구에게 넘길까요?</div><div class="who">${list.map(x => `<button data-owner-to="${esc(x.id)}">${av(x.id)}${x.id === S.me ? '내 다른 기기' : esc(x.name)}</button>`).join('')}</div>
+         <button class="linkbtn" id="passOwnerCancel">취소</button>`
+      : '<button class="linkbtn" id="passOwner">👑 방장 넘기기 · 기기 옮기기</button>') : ''}</div>`;
   const change = store.mode === 'local' || !isOwner() ? '' : `<div class="card"><h2>초대 코드 바꾸기</h2>
     <p class="small" style="margin:0">코드를 바꾸면 새 코드를 아는 사람만 들어올 수 있어요. 이미 들어와 있는 기기는 그대로예요.<br>
     <span class="muted">알림을 쓰고 있다면 GitHub의 FAMILY_PASSWORD 도 새 코드로 바꿔 주세요.</span></p>
@@ -458,13 +473,16 @@ function renderSchedule() {
   if (next) {
     const dd = daysUntil(next.date);
     const going = next.attend.includes(S.me);
-    hero = `<section class="hero">
+    // 비시즌: 다음 경기가 시즌 첫 경기면 개막 카운트다운
+    const opener = next === dated.find(g => g.status !== 'canceled') && dd > 0;
+    hero = `<section class="hero${opener ? ' opening' : ''}">
       <div class="shine" aria-hidden="true"></div>
       <div class="hero-top">
         <div>
-          <div class="eyebrow gold">NEXT GAME${next.home ? ' · 고척 홈' : ' · 원정'}</div>
+          <div class="eyebrow gold">${opener ? `OPENING DAY · ${SEASON} 개막전` : 'NEXT GAME'}${next.home ? ' · 고척 홈' : ' · 원정'}</div>
           <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
+          ${opener ? `<div class="hero-sp">🎉 개막까지 <b>${dd}일</b> 남았어요${dd > 13 ? ` · 약 ${Math.round(dd / 7)}주` : ''}</div>` : ''}
           ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
         <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>${mImg(dayPose(), 'hero-m')}</div>
@@ -680,7 +698,7 @@ function renderSheet() {
   const t = todayStr();
   const sheet = $('#sheet');
   const keep = sheet.dataset.key === g.key
-    ? Object.fromEntries(['memo', 'our', 'their', 'newDate'].map(id => [id, $('#' + id)?.value])) : null;
+    ? Object.fromEntries(['memo', 'seat', 'price', 'our', 'their', 'newDate'].map(id => [id, $('#' + id)?.value])) : null;
   const scroll = sheet.firstElementChild?.scrollTop || 0;
   sheet.dataset.key = g.key;
   sheet.hidden = false;
@@ -783,8 +801,13 @@ function renderSheet() {
     ${editor}
     ${dateSet}
     ${g.extra === 'manual' ? `<div class="sec"><button class="btn line" id="delExtra">이 추가 경기 삭제</button></div>` : ''}
+    ${g.attend.length ? `<div class="sec"><span class="lbl">티켓 · 좌석</span>
+      <div class="tix"><input id="seat" class="field" maxlength="40" placeholder="좌석 (예: 3층 버건디석 312블록)" value="${esc(g.seat)}">
+        <label class="price"><input id="price" class="field" inputmode="numeric" maxlength="9" placeholder="티켓값 합계" value="${g.price ? g.price.toLocaleString('ko-KR') : ''}"><span>원</span></label></div>
+      <p class="small muted" style="margin:6px 0 0">${g.attend.length}명 합계 금액을 적으면 직관 탭에 올해 쓴 티켓값이 모여요.</p>
+    </div>` : ''}
     <div class="sec"><span class="lbl">메모</span>
-      <textarea id="memo" class="field" rows="2" placeholder="좌석, 함께 간 사람, 그날의 MVP…">${esc(g.memo)}</textarea>
+      <textarea id="memo" class="field" rows="2" placeholder="함께 간 사람, 그날의 MVP, 먹은 것…">${esc(g.memo)}</textarea>
     </div>
     ${fixLink}
     <div class="sec"><button class="btn" id="closeSheet">닫기</button></div>
@@ -847,8 +870,14 @@ function sheetClick(e) {
   }
 }
 function saveMemoAndClose(g) {
-  const v = $('#memo')?.value ?? '';
-  if (v !== g.memo) save({ g: { [g.key]: { memo: v || null } } });
+  const v = $('#memo')?.value ?? '', p = {};
+  if (v !== g.memo) p.memo = v || null;
+  if ($('#seat')) {
+    const seat = $('#seat').value.trim(), price = +String($('#price').value).replace(/[^\d]/g, '') || 0;
+    if (seat !== g.seat) p.seat = seat || null;
+    if (price !== g.price) p.price = price || null;
+  }
+  if (Object.keys(p).length) save({ g: { [g.key]: p } });
   closeSheet();
 }
 
@@ -917,6 +946,8 @@ function renderStats() {
         <tr><td class="t">모두 함께 직관</td><td>${togR.n}</td><td>${togR.W}</td><td>${togR.L}</td><td>${togR.D}</td><td><b>${pct(togR)}</b></td></tr>
         <tr><td class="t">팀 전체 (비교)</td><td>${team.n}</td><td>${team.W}</td><td>${team.L}</td><td>${team.D}</td><td>${pct(team)}</td></tr>
       </table>
+      ${(() => { const paid = S.games.filter(g => g.price && g.attend.length && g.status !== 'canceled'), sum = paid.reduce((t, g) => t + g.price, 0);
+        return sum ? `<div class="tix-sum">🎟️ 티켓값 <b class="num">${sum.toLocaleString('ko-KR')}원</b><span class="small muted">${paid.length}경기 · 경기당 ${Math.round(sum / paid.length).toLocaleString('ko-KR')}원</span></div>` : ''; })()}
     </div>
     <div class="card">
       <h2>직관 경기</h2>
@@ -1142,7 +1173,7 @@ function renderPlayerSheet() {
     <div class="phead">
       ${faceOf(p, 'pface big', P.season)}
       <div class="grow">
-        <div class="small muted">키움 히어로즈 · ${isHit ? '타자' : '투수'} · ${P.season}시즌</div>
+        <div class="small muted">키움 히어로즈 · ${isHit ? '타자' : '투수'} · ${P.season}시즌${p.left ? ' · <b>지금 등록 명단에 없어요</b>' : ''}</div>
         <h3 class="sheet-title">${p.no ? `<span class="pno num">${esc(p.no)}</span>` : ''}${esc(p.name)}</h3>
         <div class="small muted">${isHit ? `${p.G}경기 · ${p.PA}타석` : `${p.G}경기 · ${ipTxt(p.IP)}이닝`}</div>
       </div>
@@ -1210,7 +1241,7 @@ function renderPlayers() {
     ${favStrip()}
     <div class="psorts">${sorts.map(k => `<button data-psort="${k}" class="num ${k === sort ? 'on' : ''}">${k}</button>`).join('')}</div>
     ${seasonNote}
-    <div class="podium">${list.slice(0, 3).map((p, i) => `
+    <div class="podium">${list.filter(p => !p.left).slice(0, 3).map((p, i) => `
       <button class="medal-card ${medals[i]}" data-pid="${esc(p.id)}"><span class="shine" aria-hidden="true"></span>
         <small>${medals[i].toUpperCase()}</small>
         ${face(p, 'mface')}
@@ -1219,11 +1250,11 @@ function renderPlayers() {
       </button>`).join('')}</div>
     <div class="row between plist-head"><b>${isHit ? '타자' : '투수'} ${list.length}명</b><span class="small muted">${note ? note + ' · ' : ''}${new Date(P.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</span></div>
     <div class="card plist">${list.map((p, i) => `
-      <button class="prow" data-pid="${esc(p.id)}">
+      <button class="prow ${p.left ? 'left' : ''}" data-pid="${esc(p.id)}">
         <div class="ptop">
           <span class="prank num ${i < 3 ? 'lead' : ''}">${i + 1}</span>
           <span class="pface-wrap">${face(p, 'pface')}<span class="pno num">${no(p)}</span></span>
-          <b class="pn">${esc(p.name)}</b>${favBy(p.id).length ? `<span class="dots fav-dots">${dotsOf(favBy(p.id))}</span>` : ''}<small class="muted">${p.G}G</small>
+          <b class="pn">${esc(p.name)}</b>${p.left ? '<span class="farm left">팀 떠남</span>' : ''}${favBy(p.id).length ? `<span class="dots fav-dots">${dotsOf(favBy(p.id))}</span>` : ''}<small class="muted">${p.G}G</small>
           <span class="pval"><b class="num">${esc(show(p, sort))}</b><small>${sort}</small></span>
         </div>
         <div class="pstats" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(k => `<div class="${k === sort ? 'on' : ''}"><small>${k}</small><b class="num">${esc(show(p, k))}</b></div>`).join('')}</div>
@@ -1382,6 +1413,9 @@ document.addEventListener('click', async e => {
   if (b.id === 'invShare') return shareInvite();
   if (b.id === 'invCopy') { await navigator.clipboard?.writeText(store.data.invite || ''); return toast('코드를 복사했어요'); }
   if (b.id === 'codeChange') return isOwner() && changeCode();
+  if (b.id === 'passOwner') { S.passOwner = true; return render(); }
+  if (b.id === 'passOwnerCancel') { S.passOwner = false; return render(); }
+  if (b.dataset.ownerTo) return passOwner(b.dataset.ownerTo);
   if (b.dataset.me) { S.me = b.dataset.me; localStorage.setItem('me', S.me); if (myPush() && myPush().member !== S.me) save({ push: { [pushId()]: { member: S.me } } }); claimOwner(); toast(`안녕하세요, ${nameOf(S.me)}님!`); return render(); }
   if (b.dataset.month) return goMonth(+b.dataset.month);
   if (b.dataset.go) {

@@ -722,3 +722,15 @@ button.medal-card:active { transform: scale(.97); }
 [data-theme="dark"] .ntag.star { color: #f3d68f; }
 .nitem.nfav b { color: var(--bur); }
 [data-theme="dark"] .nitem.nfav b { color: #f3d68f; }
+.farm.left { margin-left: 6px; background: rgba(120,120,120,.15); }
+.prow.left { opacity: .6; }
+/* 티켓·좌석 */
+.tix { display: grid; gap: 8px; }
+.tix .price { position: relative; display: block; }
+.tix .price input { padding-right: 34px; text-align: right; }
+.tix .price span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; }
+.tix-sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--chip); border: 1px solid var(--chip-bd); }
+.tix-sum b { font-size: 17px; }
+.tix-sum .small { flex-basis: 100%; }
+/* 개막 카운트다운 */
+.hero.opening .hero-sp b { color: #f3d68f; }

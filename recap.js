@@ -28,7 +28,7 @@ export function recapData({ games, members, month, season }) {
   return {
     season, month, famR: record(fam), team: record(played),
     together: fam.filter(g => ids.every(id => g.attend.includes(id))).length,
-    per, fairy: ranked[0] || null, vTop, best,
+    per, fairy: ranked[0] || null, vTop, best, cost: fam.reduce((t, g) => t + (g.price || 0), 0),
   };
 }
 
@@ -148,7 +148,7 @@ export async function drawRecap(d) {
   c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, H - 30, W, 30);
   const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replaceAll('-', '.');
   txt(c, '키움 히어로즈 직관 노트', 16, H - 11, { size: 10, weight: 500, color: '#f0cfd9', spacing: .5 });
-  txt(c, `${now} 기준`, W - 16, H - 11, { size: 10, weight: 500, color: '#f0cfd9', align: 'right', spacing: .5 });
+  txt(c, `${d.cost ? `티켓 ${d.cost.toLocaleString('ko-KR')}원 · ` : ''}${now} 기준`, W - 16, H - 11, { size: 10, weight: 500, color: '#f0cfd9', align: 'right', spacing: .5 });
   c.restore();
 
   // 금색 테두리
