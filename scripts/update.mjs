@@ -575,6 +575,9 @@ async function mediaNews(prev) {
   if (list.length < 5) list = await googleNews().catch(e => { console.log('news: 구글 실패', e.message); return []; });
   await enrich(list, prev);
   await naverLinks(list, prev);
+  // 네이버에서 못 찾은 기사(작은 언론사 등)는 목록에서 뺀다. 다 빠지면 그대로 둔다.
+  const onNaver = list.filter(x => x.nv !== '');
+  if (onNaver.length) { console.log(`news: 네이버에 없는 기사 ${list.length - onNaver.length}개 뺌`); list = onNaver; }
   console.log(`news: 요약 ${list.filter(x => x.sum).length}개 · 사진 ${list.filter(x => x.img).length}개`);
   return list;
 }
