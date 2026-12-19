@@ -764,3 +764,4 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 /* 아래 탭 스와이프 이동 */
 #view.from-r { animation: slideR .28s ease-out; }
 #view.from-l { animation: slideL .28s ease-out; }
+.mhead .mrec b { color: var(--ink); font-size: 14px; font-weight: 800; }

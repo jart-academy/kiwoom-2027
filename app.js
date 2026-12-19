@@ -565,7 +565,8 @@ function renderSchedule() {
 
   html += `
   <div class="card swipe ${S.slide || ''}">
-    <div class="mhead"><span class="mnav"><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) - 1] ?? ''}" ${m === MONTHS[0] ? 'disabled' : ''} aria-label="이전 달">‹</button><b>${m}월</b><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) + 1]}" aria-label="다음 달">›</button></span><span class="small muted">${monthGames.length}경기 · 홈 ${monthGames.filter(g => g.home).length} · 원정 ${monthGames.filter(g => !g.home).length}${mr.n ? ` · ${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}` : ''}</span></div>
+    <div class="mhead"><span class="mnav"><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) - 1] ?? ''}" ${m === MONTHS[0] ? 'disabled' : ''} aria-label="이전 달">‹</button><b>${m}월</b><button class="mstep" data-month="${MONTH_SEQ[MONTH_SEQ.indexOf(m) + 1]}" aria-label="다음 달">›</button></span><span class="small muted mrec">${(() => { const left = monthGames.filter(g => !g.result && g.status !== 'canceled').length;
+      return `<b>${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}</b>${left ? ` · 남은 ${left}경기` : ''}`; })()}</span></div>
     <div class="cal">${cells}</div>
     <div class="legend">
       <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
