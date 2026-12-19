@@ -1025,9 +1025,9 @@ function renderNewsSheet() {
     ${(() => { const f = newsFavs(x.t + ' ' + (x.sum || '')); return f.length ? `<div class="small" style="margin-top:8px">${f.map(p => `<span class="ntag star" style="margin:0 6px 0 0">★ ${esc(p.name)}</span>`).join('')}응원 선수가 나오는 기사예요</div>` : ''; })()}
     <div class="sec btnrow">
       <button class="btn line" id="closeNews">닫기</button>
-      <a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">원문 보기 ↗</a>
+      <a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${x.naver ? '네이버 뉴스로 보기 ↗' : '원문 보기 ↗'}</a>
     </div>
-    ${club ? '' : '<p class="small muted" style="margin:10px 0 0">원문 페이지는 언론사 광고가 많아요. 아이폰은 주소창 <b>가가</b> → <b>읽기 도우미</b>, 삼성 인터넷은 <b>읽기 모드</b>로 보면 광고 없이 볼 수 있어요.</p>'}
+    ${club || x.naver ? '' : '<p class="small muted" style="margin:10px 0 0">원문 페이지는 언론사 광고가 많아요. 아이폰은 주소창 <b>가가</b> → <b>읽기 도우미</b>, 삼성 인터넷은 <b>읽기 모드</b>로 보면 광고 없이 볼 수 있어요.</p>'}
   </div>`;
   sheet.hidden = false;
 }
@@ -1046,7 +1046,7 @@ function renderNews() {
   $('#view').innerHTML = `
     ${media.length ? `<div class="ptabs"><button data-ntab="media" class="${tab === 'media' ? 'on' : ''}">기사</button><button data-ntab="club" class="${tab === 'club' ? 'on' : ''}">구단 소식</button></div>` : '<div class="fav-head"><b>구단 소식</b></div>'}
     <div class="card nlist">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
-    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : '출처: 각 언론사 · 누르면 미리보기가 열려요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
+    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : (media[0]?.naver ? '출처: 네이버 뉴스' : '출처: 각 언론사') + ' · 누르면 미리보기가 열려요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
 }
 
 function renderStandings() {

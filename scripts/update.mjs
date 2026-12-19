@@ -461,7 +461,29 @@ async function clubNews() {
 }
 const rssTag = (s, t) => s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1]?.replace(/^<!\[CDATA\[|\]\]>$/g, '') ?? '';
 const kstStamp = d => { const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`; };
-// 언론 기사 1순위: 빙 뉴스 RSS — 원문 주소·요약·사진을 함께 준다
+// 언론 기사 1순위: 네이버 검색 API (GitHub 비밀값 NAVER_CLIENT_ID·NAVER_CLIENT_SECRET 이 있을 때)
+// 네이버 뉴스(n.news.naver.com·스포츠) 링크가 있는 기사만 — 광고가 적은 네이버 화면으로 열린다
+async function naverNews() {
+  const id = process.env.NAVER_CLIENT_ID?.trim(), secret = process.env.NAVER_CLIENT_SECRET?.trim();
+  if (!id || !secret) { console.log('news: 네이버 키 없음 — 빙 뉴스 사용'); return []; }
+  const r = await fetch(`https://openapi.naver.com/v1/search/news.json?query=${encodeURIComponent('키움 히어로즈')}&display=100&sort=date`,
+    { headers: { 'X-Naver-Client-Id': id, 'X-Naver-Client-Secret': secret }, signal: AbortSignal.timeout(15000) });
+  const j = await r.json();
+  if (!r.ok) { console.log('news: 네이버 API 오류', r.status, j.errorCode || '', j.errorMessage || ''); return []; }
+  const seen = new Set(), items = [];
+  for (const a of j.items || []) {
+    if (!/^https:\/\/(n\.news|m\.sports|sports\.news|news)\.naver\.com\//.test(a.link)) continue;
+    const t = unesc(a.title), key = t.replace(/\s+/g, '').slice(0, 24);
+    if (!t || seen.has(key)) continue;
+    seen.add(key);
+    const d = new Date(a.pubDate);
+    let host = ''; try { host = new URL(a.originallink).hostname.replace(/^(www|m|news)\./, ''); } catch {}
+    items.push({ id: 'n' + (a.link.match(/(\d{3})\/(\d{10})/)?.slice(1).join('-') || key), t, src: host, at: isNaN(d) ? '' : kstStamp(d), sum: unesc(a.description).slice(0, 220), img: '', url: a.link, naver: 1 });
+    if (items.length >= 30) break;
+  }
+  return items;
+}
+// 언론 기사 2순위: 빙 뉴스 RSS — 원문 주소·요약·사진을 함께 준다
 async function bingNews() {
   const q = encodeURIComponent('키움 히어로즈');
   const xml = await fetch(`https://www.bing.com/news/search?q=${q}&format=rss&setmkt=ko-KR&setlang=ko&qft=sortbydate%3d%221%22`, { headers: UA, signal: AbortSignal.timeout(20000) }).then(r => r.text());
@@ -487,11 +509,13 @@ async function enrich(items, prev) {
     || html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${p}["']`, 'i'))?.[1] || '');
   const one = async x => {
     const o = old.get(x.id);
-    if (o?.rich) return Object.assign(x, { sum: o.sum || x.sum, img: o.img || x.img, rich: 1 });
+    if (o?.rich) return Object.assign(x, { sum: o.sum || x.sum, img: o.img || x.img, src: o.src || x.src, rich: 1 });
     if (!/^https?:\/\/(?!news\.google\.com)/.test(x.url)) return;
     try {
       const html = (await fetch(x.url, { headers: UA, redirect: 'follow', signal: AbortSignal.timeout(8000) }).then(r => r.text())).slice(0, 200000);
       const d = meta(html, 'og:description') || meta(html, 'description'), im = meta(html, 'og:image');
+      const press = meta(html, 'og:article:author') || meta(html, 'article:author') || meta(html, 'twitter:creator');
+      if (x.naver && press) x.src = press.replace(/\s*\|.*$/, '').replace(/^네이버\s*/, '').slice(0, 20);
       if (d.length > (x.sum || '').length) x.sum = d.slice(0, 220);
       if (im && /^https?:/.test(im)) x.img = im;
       x.rich = 1;
@@ -500,7 +524,7 @@ async function enrich(items, prev) {
   for (let k = 0; k < items.length; k += 6) await Promise.all(items.slice(k, k + 6).map(one));
   return items;
 }
-// 언론 기사 2순위: 구글 뉴스 RSS('키움 히어로즈' 검색, 최신순). 제목·언론사·시간·링크만
+// 언론 기사 3순위: 구글 뉴스 RSS('키움 히어로즈' 검색, 최신순). 제목·언론사·시간·링크만
 async function googleNews() {
   const q = encodeURIComponent('"키움 히어로즈" OR 키움히어로즈 when:7d');
   const tag = rssTag, kst = kstStamp;
@@ -520,8 +544,9 @@ async function googleNews() {
   return items.sort((a, b) => b.ts - a.ts).slice(0, 30).map(({ ts, ...x }) => x);
 }
 async function mediaNews(prev) {
-  let list = await bingNews().catch(e => { console.log('news: 빙 실패', e.message); return []; });
-  console.log(`news: 빙 기사 ${list.length}개`);
+  let list = await naverNews().catch(e => { console.log('news: 네이버 실패', e.message); return []; });
+  if (list.length) console.log(`news: 네이버 기사 ${list.length}개`);
+  if (list.length < 5) { list = await bingNews().catch(e => { console.log('news: 빙 실패', e.message); return []; }); console.log(`news: 빙 기사 ${list.length}개`); }
   if (list.length < 5) list = await googleNews().catch(e => { console.log('news: 구글 실패', e.message); return []; });
   await enrich(list, prev);
   console.log(`news: 요약 ${list.filter(x => x.sum).length}개 · 사진 ${list.filter(x => x.img).length}개`);
