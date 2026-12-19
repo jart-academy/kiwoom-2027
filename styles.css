@@ -761,3 +761,6 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 /* 세로 사진은 자르지 않고 전체 표시 */
 .nthumb.tall { height: auto; object-fit: contain; }
 .nsheet .nhero.tall { max-height: 340px; object-fit: contain; }
+/* 아래 탭 스와이프 이동 */
+#view.from-r { animation: slideR .28s ease-out; }
+#view.from-l { animation: slideL .28s ease-out; }

@@ -1456,37 +1456,48 @@ addEventListener('popstate', () => {
   closeSheet();
 });
 let swipe = null, swiped = false;
+// 화면 좌우 스와이프: 탭 안에서 넘길 게 있으면 그걸 넘기고(일정 월 · 선수 타자↔투수 · 소식 기사↔구단 소식),
+// 끝에 닿았거나 넘길 게 없는 탭이면 아래 탭(일정·직관·선수·순위·소식·설정)으로 넘어간다
+const TAB_SEQ = ['schedule', 'stats', 'players', 'standings', 'news', 'settings'];
+function goTab(to, dir) {
+  if (!TAB_SEQ.includes(to) || to === S.tab) return;
+  S.tab = to; localStorage.setItem('tab', to); window.scrollTo(0, 0); render();
+  const v = $('#view'); v.classList.remove('from-r', 'from-l'); void v.offsetWidth; v.classList.add(dir > 0 ? 'from-r' : 'from-l');
+  setTimeout(() => v.classList.remove('from-r', 'from-l'), 320);
+}
+// 옆으로 스크롤되는 줄(월 버튼·응원 선수·정렬·표 등) 안에서 민 건 스와이프로 치지 않는다
+function inHScroll(el) {
+  for (; el && el.id !== 'view'; el = el.parentElement) {
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
+  }
+  return false;
+}
 document.addEventListener('touchstart', e => {
   const t = e.touches[0];
-  const sched = S.tab === 'schedule' && !S.openKey && e.target.closest('.swipe');
-  // 선수 탭: 화면 아무 데나 좌우로 밀면 타자 ↔ 투수 (옆으로 넘기는 응원 선수·정렬 줄은 제외)
-  const play = S.tab === 'players' && !S.openPlayer && e.target.closest('#view') && !e.target.closest('.favs, .psorts');
-  // 소식 탭: 기사 ↔ 구단 소식
-  const news = S.tab === 'news' && !S.openNews && S.news?.media?.length && e.target.closest('#view');
-  swipe = e.touches.length === 1 && (sched || play || news) ? { x: t.clientX, y: t.clientY, at: Date.now(), tab: S.tab } : null;
+  const ok = e.touches.length === 1 && $('#sheet').hidden && e.target.closest('#view') && store.status !== 'login' && !S.joining && S.me && memberIds().includes(S.me)
+    && TAB_SEQ.includes(S.tab) && !e.target.closest('input, textarea, select, .favs, .psorts') && !inHScroll(e.target);
+  swipe = ok ? { x: t.clientX, y: t.clientY, at: Date.now(), tab: S.tab } : null;
 }, { passive: true });
 document.addEventListener('touchend', e => {
   if (!swipe) return;
   const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
   const ok = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.at < 800;
   const sw = swipe; swipe = null;
-  if (!ok) return;
-  if (sw.tab === 'news') {
-    const to = dx < 0 ? 'club' : 'media';
-    if ((S.nTab === 'club' ? 'club' : 'media') === to) return;
-    swiped = true; setTimeout(() => { swiped = false; }, 400);
-    S.nTab = to; S.slide = to === 'club' ? 'from-r' : 'from-l'; render(); S.slide = null; return;
-  }
-  if (sw.tab === 'players') {
-    const to = dx < 0 ? 'pit' : 'hit';
-    if ((S.pTab === 'pit' ? 'pit' : 'hit') === to) return;
-    swiped = true; setTimeout(() => { swiped = false; }, 400);
-    return goPTab(to);
-  }
-  const i = MONTH_SEQ.indexOf(S.month) + (dx < 0 ? 1 : -1);
-  if (i < 0 || i >= MONTH_SEQ.length) return;
+  if (!ok || sw.tab !== S.tab) return;
+  const dir = dx < 0 ? 1 : -1;
   swiped = true; setTimeout(() => { swiped = false; }, 400);  // 넘기면서 칸이 눌리지 않게
-  goMonth(MONTH_SEQ[i]);
+  if (S.tab === 'news' && S.news?.media?.length) {
+    const cur = S.nTab === 'club' ? 'club' : 'media', to = dir > 0 ? 'club' : 'media';
+    if (cur !== to) { S.nTab = to; S.slide = dir > 0 ? 'from-r' : 'from-l'; render(); S.slide = null; return; }
+  } else if (S.tab === 'players') {
+    const cur = S.pTab === 'pit' ? 'pit' : 'hit', to = dir > 0 ? 'pit' : 'hit';
+    if (cur !== to) return goPTab(to);
+  } else if (S.tab === 'schedule') {
+    const i = MONTH_SEQ.indexOf(S.month) + dir;
+    if (i >= 0 && i < MONTH_SEQ.length) return goMonth(MONTH_SEQ[i]);
+  }
+  goTab(TAB_SEQ[TAB_SEQ.indexOf(S.tab) + dir], dir);
 }, { passive: true });
 
 document.addEventListener('click', async e => {
