@@ -976,7 +976,7 @@ function renderNews() {
   $('#view').innerHTML = `
     ${media.length ? `<div class="ptabs"><button data-ntab="media" class="${tab === 'media' ? 'on' : ''}">기사</button><button data-ntab="club" class="${tab === 'club' ? 'on' : ''}">구단 소식</button></div>` : '<div class="fav-head"><b>구단 소식</b></div>'}
     <div class="card nlist">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
-    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : '출처: 네이버 스포츠 · 누르면 원문으로 이동해요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
+    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : '출처: 구글 뉴스 · 각 언론사 · 누르면 원문으로 이동해요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
 }
 
 function renderStandings() {

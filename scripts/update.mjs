@@ -423,33 +423,25 @@ async function clubNews() {
   }
   return [...out.values()].sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id)).slice(0, 30);
 }
-// 네이버 스포츠 '키움' 팀 기사 목록 (최근 며칠). 응답 모양이 바뀌면 로그만 남기고 건너뛴다
-function naverItem(a) {
-  const oid = a.oid || a.officeId, aid = a.aid || a.articleId;
-  if (!oid || !aid) return null;
-  return { id: `${oid}-${aid}`, t: unesc(a.title), src: a.officeName || a.office?.name || '', at: a.datetime || a.dateTime || a.serviceDatetime || a.createdAt || '',
-    sum: unesc(a.subContent || a.summary || '').slice(0, 120), img: a.thumbnail || a.thumbnailUrl || a.imageUrl || '', url: `https://m.sports.naver.com/kbaseball/article/${oid}/${aid}` };
-}
+// 언론 기사: 구글 뉴스 RSS('키움 히어로즈' 검색, 최신순). 제목·언론사·시간·링크만 저장
 async function mediaNews() {
-  const ymd = n => kstDate(-n).replace(/-/g, '');
-  const H = { ...UA, Referer: 'https://m.sports.naver.com/kbaseball/news', Origin: 'https://m.sports.naver.com', Accept: 'application/json' };
-  const items = new Map();
-  for (let n = 0; n < 5 && items.size < 30; n++) {
-    const urls = [`https://api-gw.sports.naver.com/news/articles/kbaseball?sort=latest&date=${ymd(n)}&team=WO&isPhoto=N&page=1&pageSize=30`,
-      `https://api-gw.sports.naver.com/news/articles/kbaseball/team/WO?sort=latest&date=${ymd(n)}&isPhoto=N&page=1&pageSize=30`];
-    let list = null;
-    for (const url of urls) {
-      const r = await fetch(url, { headers: H, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: e.message, text: async () => '' }));
-      const text = await r.text();
-      let j; try { j = JSON.parse(text); } catch { if (n === 0) console.log('news: JSON 아님', r.status, url.split('?')[0], text.slice(0, 80)); continue; }
-      list = j.result?.newsList || j.result?.list || j.result?.articles || j.list || j.newsList || null;
-      if (n === 0) console.log('news: 응답', url.split('?')[0], Object.keys(j.result || j).join(','), list?.[0] ? Object.keys(list[0]).join(',') : '(목록 없음)');
-      if (list) break;
-    }
-    if (!list) break;
-    for (const a of list) { const x = naverItem(a); if (x && !items.has(x.id)) items.set(x.id, x); }
+  const q = encodeURIComponent('"키움 히어로즈" OR 키움히어로즈 when:7d');
+  const xml = await fetch(`https://news.google.com/rss/search?q=${q}&hl=ko&gl=KR&ceid=KR:ko`, { headers: UA, signal: AbortSignal.timeout(20000) }).then(r => r.text());
+  const tag = (s, t) => s.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1]?.replace(/^<!\[CDATA\[|\]\]>$/g, '') ?? '';
+  const kst = d => { const k = new Date(d.getTime() + 9 * 3600e3).toISOString(); return `${k.slice(0, 4)}.${k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}`; };
+  const seen = new Set(), items = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const it = m[1], src = unesc(tag(it, 'source'));
+    let t = unesc(tag(it, 'title'));
+    if (src && t.endsWith(' - ' + src)) t = t.slice(0, -(src.length + 3));
+    const key = t.replace(/\s+/g, '').slice(0, 24);
+    if (!t || seen.has(key)) continue;  // 같은 기사 여러 언론사 중복 제거
+    seen.add(key);
+    const d = new Date(tag(it, 'pubDate'));
+    items.push({ id: unesc(tag(it, 'guid')).slice(-40) || key, t, src, at: isNaN(d) ? '' : kst(d), ts: isNaN(d) ? 0 : d.getTime(), url: unesc(tag(it, 'link')) });
   }
-  return [...items.values()].slice(0, 30);
+  if (!items.length) console.log('news: 기사 RSS 비어 있음', xml.slice(0, 120));
+  return items.sort((a, b) => b.ts - a.ts).slice(0, 30).map(({ ts, ...x }) => x);
 }
 async function updateNews() {
   const [club, media] = await Promise.all([clubNews().catch(e => { console.log('news: 구단 소식 실패', e.message); return []; }),
