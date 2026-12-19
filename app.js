@@ -1388,10 +1388,6 @@ function pushCardBody() {
 function renderSettings() {
   $('#view').innerHTML = `
     ${familyCards('group')}
-    <div class="card"><h2>나는…</h2>
-      ${whoGrid()}
-    </div>
-    ${familyCards()}
     <div class="card"><h2>디자인</h2>
       <div class="seg">
         <button data-theme-set="light" class="${prefs.theme !== 'dark' ? 'on' : ''}">☀︎ 라이트 (아이보리 골드)</button>
@@ -1403,8 +1399,12 @@ function renderSettings() {
         <button data-mascot="off" class="${mascotOn() ? '' : 'on'}">숨기기</button>
       </div>
     </div>
-    <div class="card"><h2>앱 설치</h2>${installCardBody()}</div>
     <div class="card"><h2>알림</h2>${pushCardBody()}</div>
+    <div class="card"><h2>나는…</h2>
+      ${whoGrid()}
+    </div>
+    ${familyCards()}
+    <div class="card"><h2>앱 설치</h2>${installCardBody()}</div>
     <div class="card"><h2>동기화</h2>
       <p class="small">${esc(syncText())}</p>
       ${FIREBASE_CONFIG ? (store.status !== 'login' ? '<button class="btn line" id="logout">로그아웃</button>' : '')
