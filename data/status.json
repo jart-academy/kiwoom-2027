@@ -2,25 +2,25 @@
  "jobs": {
   "results": {
    "ok": true,
-   "lastOk": "2026-12-19T00:17:18.939Z"
+   "lastOk": "2026-12-19T00:18:31.093Z"
   },
   "standings": {
    "ok": true,
-   "lastOk": "2026-12-19T00:17:19.127Z"
+   "lastOk": "2026-12-19T00:18:31.481Z"
   },
   "players": {
    "ok": true,
-   "lastOk": "2026-12-19T00:17:32.387Z"
+   "lastOk": "2026-12-19T00:18:45.861Z"
   },
   "box": {
    "ok": true,
-   "lastOk": "2026-12-19T00:17:32.388Z"
+   "lastOk": "2026-12-19T00:18:45.861Z"
   },
   "push": {
    "ok": false,
    "lastOk": "2026-12-19T00:04:33.702Z",
-   "error": "가족 계정 로그인 실패: INVALID_LOGIN_CREDENTIALS"
+   "error": "가족 계정 로그인 실패: INVALID_LOGIN_CREDENTIALS (입력된 코드 길이 6자)"
   }
  },
- "checkedAt": "2026-12-19T00:17:32.522Z"
+ "checkedAt": "2026-12-19T00:18:45.964Z"
 }
