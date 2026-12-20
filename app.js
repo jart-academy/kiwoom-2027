@@ -488,7 +488,7 @@ function renderSchedule() {
       <div class="shine" aria-hidden="true"></div>
       <div class="hero-top">
         <div>
-          <div class="eyebrow gold">${opener ? `OPENING DAY · ${SEASON} 개막전` : 'NEXT GAME'}${next.home ? ' · 고척 홈' : ' · 원정'}</div>
+          <div class="eyebrow gold">${opener ? `OPENING DAY<br>${SEASON} 개막전` : 'NEXT GAME'}${next.home ? ' · 고척 홈' : ' · 원정'}</div>
           <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>
           <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
           ${opener ? (() => { const np = preGames().find(g => g.date >= t && g.status === 'scheduled');
@@ -499,8 +499,8 @@ function renderSchedule() {
         <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>${mImg(dayPose(), 'hero-m')}</div>
       </div>
       <div class="hero-btns${mascotOn() ? ' with-m' : ''}">
-        <button class="btn gold" data-go="${esc(next.key)}">${going ? '직관 가요 ✓' : '직관 갈래요'}</button>
-        <button class="btn glass" data-key="${esc(next.key)}">경기 정보</button>
+        <button class="btn gold" data-key="${esc(next.key)}">경기 정보</button>
+        ${(() => { const tv = (next.auto?.tv || []).filter(x => x !== 'TVING'); return tv.length ? `<span class="hero-tv"><small>📺 TV 중계</small><b>${tv.map(esc).join(' · ')}</b></span>` : ''; })()}
       </div>
       ${liveLink(next)}
     </section>`;

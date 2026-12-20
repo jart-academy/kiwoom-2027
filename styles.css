@@ -765,3 +765,9 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 #view.from-r { animation: slideR .28s ease-out; }
 #view.from-l { animation: slideL .28s ease-out; }
 .mhead .mrec b { color: var(--ink); font-size: 14px; font-weight: 800; }
+/* 홈 카드: 경기 정보 버튼 + 중계 방송사 */
+.hero-btns { align-items: center; }
+.hero-btns .btn.gold { flex: 0 0 auto; width: auto; padding-left: 20px; padding-right: 20px; }
+.hero-tv { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 6px; color: #f6ece9; line-height: 1.2; }
+.hero-tv small { font-size: 11px; opacity: .7; white-space: nowrap; }
+.hero-tv b { font-size: 14px; font-weight: 800; color: var(--gold-hi); white-space: nowrap; letter-spacing: -.2px; }

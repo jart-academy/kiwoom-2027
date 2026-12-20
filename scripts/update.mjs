@@ -30,6 +30,8 @@ async function fetchMonth(month, sr = '0') {
   return JSON.parse(text).rows || [];
 }
 
+// KBO 일정표의 TV 중계 약어 → 방송사 이름
+const TV_NAME = { 'KN-T': 'KBS N SPORTS', 'K-2T': 'KBS2', 'K-1T': 'KBS1', 'MS-T': 'MBC SPORTS+', 'M-T': 'MBC', 'SS-T': 'SBS Sports', 'S-T': 'SBS', 'SPO-T': 'SPOTV', 'SPO-2T': 'SPOTV2' };
 function parseRows(rows) {
   const games = [];
   let day = null;
@@ -46,8 +48,10 @@ function parseRows(rows) {
     const note = strip(row[row.length - 1].Text).join(' ');
     const venue = strip(row[row.length - 2].Text).join(' ');
     const time = strip(row.find(c => c.Class === 'time')?.Text)[0] || null;
+    const tv = strip(String(row[row.length - 4]?.Text || '').replace(/<br\s*\/?>/gi, '|')).map(x => TV_NAME[x] || x).filter(x => x && x !== '-');
     const isHome = home === TEAM;
     const g = { date: `${SEASON}-${day[1]}-${day[2]}`, opp: isHome ? away : home, home: isHome, venue, time, status: 'scheduled' };
+    if (tv.length) g.tv = tv;
     if (note.includes('취소')) { g.status = 'canceled'; g.reason = note; }
     else if (scores.length === 2) {
       const [a, h] = scores.map(Number);
