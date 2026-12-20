@@ -496,13 +496,14 @@ function renderSchedule() {
               : `<div class="hero-sp">🎉 ${dd > 13 ? `약 <b>${Math.round(dd / 7)}주</b> 뒤 개막!` : '곧 개막!'} 직관 계획 세워 볼까요?</div>`; })() : ''}
           ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
         </div>
-        <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>${mImg(dayPose(), 'hero-m')}</div>
+        <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div></div>
       </div>
       <div class="hero-btns${mascotOn() ? ' with-m' : ''}">
         <button class="btn gold" data-key="${esc(next.key)}">경기 정보</button>
         ${(() => { const tv = (next.auto?.tv || []).filter(x => x !== 'TVING'); return tv.length ? `<span class="hero-tv"><small>📺 TV 중계</small><b>${tv.map(esc).join(' · ')}</b></span>` : ''; })()}
       </div>
       ${liveLink(next)}
+      ${mImg(dayPose(), 'hero-m hero-stand')}
     </section>`;
   } else hero = `<section class="hero">${mImg('a2', 'hero-m')}<div class="eyebrow gold">2027 SEASON</div><div class="hero-opp">시즌 종료</div><div class="hero-sub">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div></section>`;
 

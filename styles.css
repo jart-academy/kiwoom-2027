@@ -771,3 +771,5 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 .hero-tv { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 6px; color: #f6ece9; line-height: 1.2; }
 .hero-tv small { font-size: 11px; opacity: .7; white-space: nowrap; }
 .hero-tv b { font-size: 14px; font-weight: 800; color: var(--gold-hi); white-space: nowrap; letter-spacing: -.2px; }
+/* 홈 카드 마스코트: D-day 배지 밑에 떠 있지 않고 카드 오른쪽 아래에 발을 딛고 서게 */
+.hero .hero-m.hero-stand { right: 2px; bottom: 12px; height: 150px; width: 130px; }
