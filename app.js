@@ -484,26 +484,31 @@ function renderSchedule() {
     const going = next.attend.includes(S.me);
     // 비시즌: 다음 경기가 시즌 첫 경기면 개막 카운트다운
     const opener = next === dated.find(g => g.status !== 'canceled') && dd > 0;
-    hero = `<section class="hero${opener ? ' opening' : ''}">
+    const tv = (next.auto?.tv || []).filter(x => x !== 'TVING');
+    const eyebrow = opener ? `OPENING DAY<br>${SEASON} 개막전 · ${next.home ? '고척 홈' : '원정'}` : `NEXT GAME · ${next.home ? '고척 홈' : '원정'}`;
+    const opp = `<div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>`;
+    const when = `${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}`;
+    const np = opener && preGames().find(g => g.date >= t && g.status === 'scheduled');
+    const msg = !opener ? '' : np ? `⚾ 시범경기 <b>${fmtDate(np.date)}</b> ${np.home ? 'vs' : '@'} ${esc(np.opp)}`
+      : dd > 13 ? `🎉 개막까지 약 <b>${Math.round(dd / 7)}주</b>` : '🎉 곧 개막!';
+    const sp = next.sp ? `선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}` : '';
+    const badge = `<div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div>`;
+    const btn = `<button class="btn gold" data-key="${esc(next.key)}">경기 정보</button>`;
+    const tvTag = tv.length ? `<div class="hero-sub hero-tvl">📺 <b>${tv.map(esc).join(' · ')}</b> 중계</div>` : '';
+    // 홈 카드: 왼쪽(글자·버튼) / 오른쪽(D-day·마스코트) 두 칸 정렬
+    hero = `<section class="hero hg${opener ? ' opening' : ''}${mascotOn() ? '' : ' no-m'}">
       <div class="shine" aria-hidden="true"></div>
-      <div class="hero-top">
-        <div>
-          <div class="eyebrow gold">${opener ? `OPENING DAY<br>${SEASON} 개막전` : 'NEXT GAME'}${next.home ? ' · 고척 홈' : ' · 원정'}</div>
-          <div class="hero-opp"><span>${next.home ? 'vs' : '@'}</span>${esc(next.opp)}${TEAM_LOGO[next.opp] ? `<i class="opp-badge">${logoOf(next.opp, 'tlogo')}</i>` : ''}</div>
-          <div class="hero-sub">${fmtDate(next.date)}${next.time ? ' ' + esc(next.time) : ''} · ${esc(next.venue)}</div>
-          ${opener ? (() => { const np = preGames().find(g => g.date >= t && g.status === 'scheduled');
-            return np ? `<div class="hero-sp">⚾ 시범경기 <b>${fmtDate(np.date)}</b> ${np.home ? 'vs' : '@'} ${esc(np.opp)}${np.time ? ' ' + esc(np.time) : ''} · ${esc(np.venue)}</div>`
-              : `<div class="hero-sp">🎉 ${dd > 13 ? `약 <b>${Math.round(dd / 7)}주</b> 뒤 개막!` : '곧 개막!'} 직관 계획 세워 볼까요?</div>`; })() : ''}
-          ${next.sp ? `<div class="hero-sp">선발 <b>${esc(next.sp.our || '미정')}</b> vs ${esc(next.sp.their || '미정')}</div>` : ''}
-        </div>
-        <div class="hero-side"><div class="foil dday"><b class="num">${dd === 0 ? 'D-DAY' : 'D-' + dd}</b><small>${dd === 0 ? 'TODAY' : dd === 1 ? 'TOMORROW' : fmtDate(next.date, false)}</small></div></div>
+      <div class="hg-main">
+        <div class="eyebrow gold">${eyebrow}</div>
+        ${opp}
+        <div class="hero-sub">${when}</div>
+        ${tvTag}
+        ${msg ? `<div class="hero-sp">${msg}</div>` : ''}
+        ${sp ? `<div class="hero-sp">${sp}</div>` : ''}
+        <div class="hero-btns">${btn}</div>
       </div>
-      <div class="hero-btns${mascotOn() ? ' with-m' : ''}">
-        <button class="btn gold" data-key="${esc(next.key)}">경기 정보</button>
-        ${(() => { const tv = (next.auto?.tv || []).filter(x => x !== 'TVING'); return tv.length ? `<span class="hero-tv"><small>📺 TV 중계</small><b>${tv.map(esc).join(' · ')}</b></span>` : ''; })()}
-      </div>
+      <div class="hg-side">${badge}${mImg(dayPose(), 'hg-m')}</div>
       ${liveLink(next)}
-      ${mImg(dayPose(), 'hero-m hero-stand')}
     </section>`;
   } else hero = `<section class="hero">${mImg('a2', 'hero-m')}<div class="eyebrow gold">2027 SEASON</div><div class="hero-opp">시즌 종료</div><div class="hero-sub">${rec.W}승 ${rec.L}패${rec.D ? ` ${rec.D}무` : ''}</div></section>`;
 
@@ -1044,7 +1049,7 @@ function liveLink(g) {
   const opp = NAVER_TEAM[g.opp]; if (!opp) return '';
   const id = `${g.date.replaceAll('-', '')}${g.home ? opp + 'WO' : 'WO' + opp}${g.dh > 1 ? g.dh : 0}${g.date.slice(0, 4)}`;
   const live = now >= start;
-  return `<a class="live-btn${mascotOn() ? ' with-m' : ''}" href="https://m.sports.naver.com/game/${id}/relay" target="_blank" rel="noopener"><i></i>${live ? 'LIVE · 실시간 중계 보기' : '곧 시작 · 중계 미리 열기'}</a>`;
+  return `<a class="live-btn" href="https://m.sports.naver.com/game/${id}/relay" target="_blank" rel="noopener"><i></i>${live ? 'LIVE · 실시간 중계 보기' : '곧 시작 · 중계 미리 열기'}</a>`;
 }
 // 기사 미리보기: 사진·제목·요약을 앱 안에서 먼저 보고, 원할 때만 원문(광고 많은 언론사 페이지)으로
 function newsById(id) { const N = S.news || {}; const m = (N.media || []).find(x => x.id === id); if (m) return [m, false]; return [(N.club || []).find(x => x.id === id), true]; }

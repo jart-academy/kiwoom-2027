@@ -765,11 +765,19 @@ button.nitem { width: 100%; background: none; border: 0; border-bottom: 1px soli
 #view.from-r { animation: slideR .28s ease-out; }
 #view.from-l { animation: slideL .28s ease-out; }
 .mhead .mrec b { color: var(--ink); font-size: 14px; font-weight: 800; }
-/* 홈 카드: 경기 정보 버튼 + 중계 방송사 */
-.hero-btns { align-items: center; }
-.hero-btns .btn.gold { flex: 0 0 auto; width: auto; padding-left: 20px; padding-right: 20px; }
-.hero-tv { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 6px; color: #f6ece9; line-height: 1.2; }
-.hero-tv small { font-size: 11px; opacity: .7; white-space: nowrap; }
-.hero-tv b { font-size: 14px; font-weight: 800; color: var(--gold-hi); white-space: nowrap; letter-spacing: -.2px; }
-/* 홈 카드 마스코트: D-day 배지 밑에 떠 있지 않고 카드 오른쪽 아래에 발을 딛고 서게 */
-.hero .hero-m.hero-stand { right: 2px; bottom: 12px; height: 150px; width: 130px; }
+/* 홈 카드: 왼쪽(글자·버튼) / 오른쪽(D-day·마스코트) 두 칸 */
+.hero.hg { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 20px 18px 18px; }
+.hero.hg .shine { position: absolute; }
+.hg-main { display: flex; flex-direction: column; min-width: 0; }
+.hg-main .eyebrow { line-height: 1.55; }
+.hg-main .hero-opp { margin-top: 10px; }
+.hg-main .hero-sub { margin-top: 6px; font-size: 13.5px; }
+.hg-main .hero-sp { margin-top: 4px; font-size: 13px; }
+.hg-main .hero-btns { margin-top: auto; padding-top: 16px; display: flex; align-items: center; gap: 12px; }
+.hg-main .hero-btns .btn.gold { flex: 0 0 auto; width: auto; padding: 0 24px; }
+.hg-side { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; }
+.hg-side .dday { min-width: 76px; }
+.hg-side .hg-m { display: block; width: 104px; height: 128px; object-fit: contain; object-position: center bottom; margin-bottom: -6px; filter: drop-shadow(0 6px 10px rgba(40,4,20,.35)); }
+.hero.hg .live-btn { grid-column: 1 / -1; }
+.hero-tvl { margin-top: 3px !important; }
+.hero-tvl b { color: var(--gold-hi); font-weight: 800; }
