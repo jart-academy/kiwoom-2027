@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-21T15:25:35.199Z",
+ "updatedAt": "2026-12-21T15:39:01.708Z",
  "club": [
   {
    "id": "c22765",
@@ -95,6 +95,17 @@
  ],
  "media": [
   {
+   "id": "b'68억의역습'김호령으로방점찍은키움,4년연속",
+   "t": "'68억의 역습' 김호령으로 방점 찍은 키움, 4년 연속 꼴찌 오명 벗고 반전 쓰나",
+   "src": "노컷뉴스 on MSN",
+   "at": "2026.12.21 15:06",
+   "sum": "김호령 FA 계약. 키움 히어로즈 사상 초유의 5년 연속 최하위라는 벼랑 끝에서 키움 히어로즈가 올겨울 68억 원의 파격 투자를 감행하며 2027시즌 대반격의 신호탄을 쏘아 올렸다. 키움은 지난 20일 자유계약선수(FA) 외야수 김호령과 계약기간 4년 총액 55억 원(계약금 15억 원, 연봉 20억 원, 옵션 20억 ...",
+   "img": "http://www.bing.com/th?id=ONUT.RPlRYy13qReOQXf2xGuQTQ&pid=News",
+   "url": "https://www.msn.com/ko-kr/news/other/68%EC%96%B5%EC%9D%98-%EC%97%AD%EC%8A%B5-%EA%B9%80%ED%98%B8%EB%A0%B9%EC%9C%BC%EB%A1%9C-%EB%B0%A9%EC%A0%90-%EC%B0%8D%EC%9D%80-%ED%82%A4%EC%9B%80-4%EB%85%84-%EC%97%B0%EC%86%8D-%EA%BC%B4%EC%B0%8C-%EC%98%A4%EB%AA%85-%EB%B2%97%EA%B3%A0-%EB%B0%98%EC%A0%84-%EC%93%B0%EB%82%98/ar-AA2k1eeE",
+   "rich": 1,
+   "nv": "https://m.sports.naver.com/kbaseball/article/079/0004222387"
+  },
+  {
    "id": "b\"기쁨부담반반\"55억키움전격이적,김호령의약속",
    "t": "\"기쁨 부담 반반\" 55억 키움 전격 이적, 김호령의 약속 \"센터로 공 오면, 편하게 보실 수 있게 하겠다\"",
    "src": "SPOTV NEWS",
@@ -109,12 +120,23 @@
    "id": "b키움히어로3호스팩&#183;덕산일렉테라,코스",
    "t": "키움히어로3호스팩&#183;덕산일렉테라, 코스닥 상장예비심사 신청",
    "src": "이데일리 on MSN",
-   "at": "2026.12.21 09:55",
+   "at": "2026.12.21 06:55",
    "sum": "[이데일리 경계영 기자] 한국거래소 코스닥시장본부는 최근 2개사가 상장예비심사를 신청했다고 21일 밝혔다. 지난 16일 상장예비심사 신청서를 접수한 키움히어로제3호기업인수목적(스팩)은 자산총계 25억 8900만원이며 자본금은 3000만원 규모다. 덕산일렉테라는 지난 18일 상장예비심사 신청서를 냈다.",
    "img": "http://www.bing.com/th?id=ONUT.a5QvUZJyZHdB9nRc7R0fDQ&pid=News",
-   "url": "https://www.msn.com/ko-kr/money/%EC%9D%BC%EB%B0%98/%ED%82%A4%EC%9B%80%ED%9E%88%EC%96%B4%EB%A1%9C3%ED%98%B8%EC%8A%A4%ED%8C%A9-%EB%8D%95%EC%82%B0%EC%9D%BC%EB%A0%89%ED%85%8C%EB%9D%BC-%EC%BD%94%EC%8A%A4%EB%8B%A5-%EC%83%81%EC%9E%A5%EC%98%88%EB%B9%84%EC%8B%AC%EC%82%AC-%EC%8B%A0%EC%B2%AD/ar-AA2k1HVY",
+   "url": "https://www.edaily.co.kr/News/Read?newsId=03539126645680816",
    "rich": 1,
    "nv": "https://n.news.naver.com/article/018/0006428841"
+  },
+  {
+   "id": "b키움정철원영입이어함덕주계약…불펜보강",
+   "t": "키움 정철원 영입 이어 함덕주 계약…불펜 보강",
+   "src": "재경일보",
+   "at": "2026.12.21 04:10",
+   "sum": "키움 히어로즈는 롯데 자이언츠와의 트레이드로 정철원을 영입한 데 이어 고종욱, 함덕주, 김호령을 차례로 영입하며 전력을 보강했다. 이번 스토브리그에서 총 68억 원을 투자한 키움은 외야 수비 안정과 투수진 뎁스 강화를 통해 성적 반등을 노린다.",
+   "img": "http://www.bing.com/th?id=ONUT.As15q-gYhNzEjib1zTGPoQ&pid=News",
+   "url": "https://news.jkn.co.kr/post/1183421",
+   "rich": 1,
+   "nv": "https://m.sports.naver.com/kbaseball/article/469/0000972477"
   },
   {
    "id": "b키움,FA외야수김호령4년55억품었다…응원가도",
@@ -128,35 +150,13 @@
    "nv": "https://m.sports.naver.com/kbaseball/article/014/0005621949"
   },
   {
-   "id": "b최하위탈출나선키움,55억원에‘중견수해결사’김",
-   "t": "최하위 탈출 나선 키움, 55억원에 ‘중견수 해결사’ 김호령 영입",
-   "src": "STN NEWS",
-   "at": "2026.12.20 23:26",
-   "sum": "[STN뉴스] 유승우 기자┃키움 히어로즈가 자유계약선수 (FA) 김호령을 영입하며 외야 재편에 나섰다. 구단 역대 외부 FA 최고액을 투자해 중견수 공백을 메운 키움은 4년 연속 최하위 탈출을 위한 전력 보강에 속도를 냈다.",
-   "img": "https://cdn.stnsports.co.kr/news/photo/202612/326835_335330_4210.png",
-   "url": "https://www.stnsports.co.kr/news/articleView.html?idxno=326835",
-   "rich": 1,
-   "nv": "https://m.sports.naver.com/kbaseball/article/450/0000156057"
-  },
-  {
-   "id": "b'폭풍영입'키움,김호령까지…4년연속최하위마침",
-   "t": "'폭풍 영입' 키움, 김호령까지… 4년 연속 최하위 마침표 찍을까",
-   "src": "dongbangilbo",
-   "at": "2026.12.20 19:19",
-   "sum": "【동방일보】 송경신 기자 = 올겨울 프로야구 키움 히어로즈가 예년과 달리 적극적인 전력 보강 행보를 보이고 있다. 빼어난 수비력을 갖춘 중견수 김호령까지 영입하면서 내년 시즌 최하위 탈출에 대한 의지를 불태웠다.최근 몇 년간 키움은 FA 시장에서 투자에 인색한 모습을 보여왔다. 202 ...",
-   "img": "https://cdn.dongbangilbo.co.kr/news/thumbnail/202612/118826_139530_5135_v150.jpg",
-   "url": "https://www.dongbangilbo.co.kr/news/articleView.html?idxno=118826",
-   "rich": 1,
-   "nv": "https://m.sports.naver.com/kbaseball/article/003/0014394783"
-  },
-  {
-   "id": "b키움,FA외야수김호령과4년총액55억원계약",
-   "t": "키움, FA 외야수 김호령과 4년 총액 55억원 계약",
-   "src": "스페셜타임스",
-   "at": "2026.12.20 16:50",
-   "sum": "프로야구 키움 히어로즈가 외야수 김호령을 영입했습니다.키움은 20일 자유계약선수(FA) 김호령과 계약 기간 4년, 계약금 15억원, 연봉 20억원, 옵션 20억원을 합쳐 총액 55억원에 계약했다고 밝혔습니다.김호령은 2015년 신인 드래프트에서 KIA 타이거즈에 지명된 뒤 12시즌을 ...",
-   "img": "https://cdn.specialtimes.co.kr/news/thumbnail/202612/500404_481153_4422_v150.jpg",
-   "url": "https://www.specialtimes.co.kr/news/articleView.html?idxno=500404",
+   "id": "b키움히어로즈,외야수김호령과FA계약체결",
+   "t": "키움 히어로즈, 외야수 김호령과 FA 계약 체결",
+   "src": "아시아뉴스통신",
+   "at": "2026.12.21 01:00",
+   "sum": "(사진제공=키움 히어로즈) [아시아뉴스통신=이상진 기자] 키움히어로즈(대표이사 위재민)가 외야수 김호령과 계약기간 4년, 총액 55억원(계약금 15억원, 연봉 20억원, 옵션 20억원)에 FA 계약을 체결했다.군산상고와 동국대를 졸업한 김호령은 2015년 KBO 신인드래프트에서 2차 10라운드 전체 102순위로 KIA타이..",
+   "img": "https://www.anewsa.com/news_images/2026/12/20/mark/20261220102155.jpg",
+   "url": "https://www.anewsa.com/detail.php?number=3230310",
    "rich": 1,
    "nv": "https://m.sports.naver.com/kbaseball/article/421/0009354730"
   }
