@@ -48,7 +48,7 @@ function applyTheme() {
   const t = prefs.theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
   document.documentElement.dataset.mascot = prefs.mascot === false ? 'off' : 'on';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#55122f' : '#7d1f47');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#55122f' : '#7a0620');
 }
 applyTheme();
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -213,7 +213,7 @@ function celebrate(g) {
     : win ? (names ? names + ' 직관 승리!' : '오늘도 히어로즈 최고!')
     : draw ? (names ? `${names}, 끝까지 함께해서 고마워요` : '끝까지 팽팽했던 승부!')
     : (names ? `${names}, 오늘도 응원 고마워요` : '다음 경기에서 꼭 이겨요!');
-  const colors = ['#f3d68f', '#c8457c', '#ffffff', '#e0a93a', '#8f2452'];
+  const colors = ['#f3d68f', '#96163a', '#ffffff', '#e0a93a', '#7a0620'];
   const bits = rain
     ? Array.from({ length: 60 }, (_, i) => `<u style="left:${(i * 31 + 3) % 100}%;animation-delay:${(i % 15) * 0.07}s;animation-duration:${0.55 + (i % 5) * 0.08}s;height:${14 + (i % 4) * 6}px"></u>`).join('')
     : win || draw
@@ -320,9 +320,9 @@ const mPair = () => mascotOn() ? `<div class="mpair">${mImg('tuk', '', '턱돌�
 const mEmpty = (pose = 'sd3') => mascotOn() ? `<img class="mascot empty-m" src="icons/mascot/${pose}.webp" alt="" aria-hidden="true" loading="lazy"><br>` : '';
 const UMBRELLA = `<svg class="umb" viewBox="0 -58 100 192.8" aria-hidden="true"><g transform="translate(90 74) rotate(-20)"><g class="umb-top" transform="translate(0 -84)">
   <path d="M0 -6 V86" stroke="#3a0a1e" stroke-width="5" stroke-linecap="round"/><path d="M0 -6 V86" stroke="#e0a93a" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M-54 0 C-52 -30 -28 -46 0 -46 C28 -46 52 -30 54 0 C48 -5 41 -5 36 0 C30 -5 23 -5 18 0 C12 -5 6 -5 0 0 C-6 -5 -12 -5 -18 0 C-23 -5 -30 -5 -36 0 C-41 -5 -48 -5 -54 0 Z" fill="#8f2452" stroke="#3a0a1e" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M-54 0 C-52 -30 -28 -46 0 -46 C28 -46 52 -30 54 0 C48 -5 41 -5 36 0 C30 -5 23 -5 18 0 C12 -5 6 -5 0 0 C-6 -5 -12 -5 -18 0 C-23 -5 -30 -5 -36 0 C-41 -5 -48 -5 -54 0 Z" fill="#7a0620" stroke="#3a0a1e" stroke-width="2.5" stroke-linejoin="round"/>
   <path d="M0 -46 C-10 -36 -17 -18 -18 0 C-12 -5 -6 -5 0 0 C6 -5 12 -5 18 0 C17 -18 10 -36 0 -46 Z" fill="#fff4f7" stroke="#3a0a1e" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M0 -46 C-28 -46 -52 -30 -54 0 C-48 -5 -41 -5 -36 0 C-35 -20 -22 -38 0 -46Z" fill="#c8457c" opacity=".6"/>
+  <path d="M0 -46 C-28 -46 -52 -30 -54 0 C-48 -5 -41 -5 -36 0 C-35 -20 -22 -38 0 -46Z" fill="#96163a" opacity=".6"/>
   <circle cx="0" cy="-48" r="3.2" fill="#f3d68f" stroke="#3a0a1e" stroke-width="1.8"/></g></g></svg>`;
 // 우산 쓴 동글이 (우산은 직접 그린 SVG, 동글이 오른손에 맞춤)
 const umbDong = (cls = '') => `<span class="umb-dong ${cls}">${UMBRELLA}<img src="icons/mascot/sd2.webp" alt="우산 쓴 동글이"></span>`;
@@ -583,7 +583,7 @@ function renderSchedule() {
       return `<b>${mr.W}승 ${mr.L}패${mr.D ? ` ${mr.D}무` : ''}</b>${left ? ` · 남은 ${left}경기` : ''}`; })()}</span></div>
     <div class="cal">${cells}</div>
     <div class="legend">
-      <span><i style="background:linear-gradient(160deg,#d0558a,#661433)"></i>홈(고척)</span>
+      <span><i style="background:linear-gradient(160deg,#96163a,#55061a)"></i>홈(고척)</span>
       <span><i style="background:#fff;border:1px solid var(--line)"></i>원정</span>
       ${memberIds().map(x => `<span><i class="${mc(x)}" style="border-radius:50%"></i>${esc(nameOf(x))}</span>`).join('')}
       <span>☔ 우천취소</span>${monthPre.length ? `<span><i class="pre-i"></i>${[...new Set(monthPre.map(g => g.kind === 'pre' ? '시범경기' : '포스트시즌'))].join('·')}</span>` : ''}
