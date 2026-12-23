@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-23T04:57:43.823Z",
+ "updatedAt": "2026-12-23T15:25:38.384Z",
  "club": [
   {
    "id": "c22765",
@@ -95,6 +95,17 @@
  ],
  "media": [
   {
+   "id": "b‘만취운전사고’이용규전키움코치징역형집행유예…",
+   "t": "‘만취 운전 사고’ 이용규 전 키움 코치 징역형 집행유예… \"죄질불량\"",
+   "src": "한국일보",
+   "at": "2026.12.23 02:52",
+   "sum": "① 만취 운전으로 교통사고를 내 2명을 다치게 한 이용규는 징역 1년 6개월에 집행유예 2년을 선고받았습니다. ② 법원은 혈중알코올농도 0.183 상태에서 과속과 신호위반으로 사고를 내 죄질이 불량하다고 판단했습니다. ③ 법원은 잘못을 인정하고 피해자와 합의한 점을 고려했으며 사회봉사와 준법 운전 강의도 명령했습니다.",
+   "img": "https://newsimg.hankookilbo.com/2026/12/23/c62da7c9-26be-4fbe-9420-b8894eadbe9a.jpg",
+   "url": "https://www.hankookilbo.com/news/article/A2026122315300000161",
+   "rich": 1,
+   "nv": "https://n.news.naver.com/article/214/0001543993"
+  },
+  {
    "id": "b키움정철원영입이어김호령과55억계약",
    "t": "키움 정철원 영입 이어 김호령과 55억 계약",
    "src": "재경일보",
@@ -126,17 +137,6 @@
    "url": "https://www.spotvnews.co.kr/news/articleView.html?idxno=1026021",
    "rich": 1,
    "nv": "https://m.sports.naver.com/kbaseball/article/477/0000644564"
-  },
-  {
-   "id": "b현역빅리거복귀없다직장폐쇄가낳은해프닝,키움뜬소",
-   "t": "현역 빅리거 복귀 없다 직장폐쇄가 낳은 해프닝, 키움 뜬소문 일축... 히어로즈 어셈블 없다",
-   "src": "OSEN on MSN",
-   "at": "2026.12.21 11:59",
-   "sum": "메이저리그 노사협약 결렬에 따른 직장폐쇄, 그리고 코리안 빅리거들의 전 소속팀 복귀. 현재 코리안 빅리거 대다수를 배출한 프로야구 키움 히어로즈 팬들 입장에서는 상상만 해도 설레는 소식일 수 있다..",
-   "img": "http://www.bing.com/th?id=ONUT.55jPtVs4-RFpWJ2b2NvITg&pid=News",
-   "url": "https://www.msn.com/ko-kr/news/other/%ED%98%84%EC%97%AD-%EB%B9%85%EB%A6%AC%EA%B1%B0-%EB%B3%B5%EA%B7%80-%EC%97%86%EB%8B%A4-%EC%A7%81%EC%9E%A5%ED%8F%90%EC%87%84%EA%B0%80-%EB%82%B3%EC%9D%80-%ED%95%B4%ED%94%84%EB%8B%9D-%ED%82%A4%EC%9B%80-%EB%9C%AC%EC%86%8C%EB%AC%B8-%EC%9D%BC%EC%B6%95-%ED%9E%88%EC%96%B4%EB%A1%9C%EC%A6%88-%EC%96%B4%EC%85%88%EB%B8%94-%EC%97%86%EB%8B%A4/ar-AA2k2BJv",
-   "rich": 1,
-   "nv": "https://m.sports.naver.com/kbaseball/article/109/0005655873"
   }
  ]
 }
