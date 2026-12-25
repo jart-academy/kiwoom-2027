@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-25T04:59:50.778Z",
+ "updatedAt": "2026-12-25T15:22:41.734Z",
  "club": [
   {
    "id": "c22765",
@@ -137,6 +137,28 @@
    "url": "https://www.hankookilbo.com/news/article/A2026122315300000161",
    "rich": 1,
    "nv": "https://n.news.naver.com/article/214/0001543993"
+  },
+  {
+   "id": "b키움정철원영입이어김호령과55억계약",
+   "t": "키움 정철원 영입 이어 김호령과 55억 계약",
+   "src": "재경일보",
+   "at": "2026.12.22 13:10",
+   "sum": "키움 히어로즈가 외야수 김호령과 4년 총액 55억 원에 FA 계약을 체결하며 구단 역대 최고액 기록을 경신했다. 키움은 이번 스토브리그에서 김호령을 비롯해 정철원, 고종욱, 함덕주 영입에 총 68억 원을 투입하며 전력 보강에 나섰다.",
+   "img": "http://www.bing.com/th?id=ONUT.fOhkKHdSErgUj8UykXeuRg&pid=News",
+   "url": "https://news.jkn.co.kr/post/1185767",
+   "rich": 1,
+   "nv": "https://m.sports.naver.com/kbaseball/article/421/0009354730"
+  },
+  {
+   "id": "b소문일축한키움히어로즈…\"현역메이저리거복귀,검",
+   "t": "소문 일축한 키움 히어로즈…\"현역 메이저리거 복귀, 검토하고 있지 않다\"",
+   "src": "네이트 스포츠",
+   "at": "2026.12.22 01:00",
+   "sum": "한눈에 보는 오늘 : 야구 - 뉴스 : 키움 히어로즈가 '메이저리거 어셈블' 소문을 일축했다. 키움은 지난 21일 구단 공식 소셜미디어(SNS)를 통해 '메이저리그(MLB) 직장 폐쇄에 따른 KBO리그 출신 현역 메이저리거의 한시적 국내 복귀 가능성과 관련해, 구단은 해당 선수들의 복귀 여 ...",
+   "img": "https://thumbnews.nateimg.co.kr/view610///news.nateimg.co.kr/orgImg/is/2026/12/22/isp20261222000020.758x.0.jpg",
+   "url": "https://sports.news.nate.com/view/20261222n05429",
+   "rich": 1,
+   "nv": "https://m.sports.naver.com/kbaseball/article/241/0003547840"
   }
  ]
 }
