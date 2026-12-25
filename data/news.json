@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-25T00:53:19.367Z",
+ "updatedAt": "2026-12-25T04:59:50.778Z",
  "club": [
   {
    "id": "c22765",
@@ -95,6 +95,17 @@
  ],
  "media": [
   {
+   "id": "b키움히어로즈김호령영입…4년55억외부FA최대계",
+   "t": "키움 히어로즈 김호령 영입…4년 55억 외부 FA 최대 계약",
+   "src": "재경일보",
+   "at": "2026.12.24 23:48",
+   "sum": "키움 히어로즈가 자유계약선수 (FA) 외야수 김호령을 4년 총액 55억 원에 영입했다. 12시즌 동안 KIA 타이거즈에서 뛴 김호령은 키움의 중견수와 외야 수비를 맡게 된다.",
+   "img": "http://www.bing.com/th?id=ONUT.PcNs_kTu4MhCbRYJXCXWQw&pid=News",
+   "url": "https://news.jkn.co.kr/post/1194737",
+   "rich": 1,
+   "nv": "https://m.sports.naver.com/kbaseball/article/055/0001411889"
+  },
+  {
    "id": "b다저스,'키움복귀설'김혜성깜짝트레이드없다?…",
    "t": "다저스, '키움 복귀설' 김혜성 깜짝 트레이드 없다?…美 매체 \"KIM, 타격 향상하면 벤치 기회 얻을 것\"",
    "src": "엑스포츠뉴스",
@@ -126,17 +137,6 @@
    "url": "https://www.hankookilbo.com/news/article/A2026122315300000161",
    "rich": 1,
    "nv": "https://n.news.naver.com/article/214/0001543993"
-  },
-  {
-   "id": "b키움정철원영입이어김호령과55억계약",
-   "t": "키움 정철원 영입 이어 김호령과 55억 계약",
-   "src": "재경일보",
-   "at": "2026.12.22 13:10",
-   "sum": "키움 히어로즈가 외야수 김호령과 4년 총액 55억 원에 FA 계약을 체결하며 구단 역대 최고액 기록을 경신했다. 키움은 이번 스토브리그에서 김호령을 비롯해 정철원, 고종욱, 함덕주 영입에 총 68억 원을 투입하며 전력 보강에 나섰다.",
-   "img": "http://www.bing.com/th?id=ONUT.fOhkKHdSErgUj8UykXeuRg&pid=News",
-   "url": "https://news.jkn.co.kr/post/1185767",
-   "rich": 1,
-   "nv": "https://m.sports.naver.com/kbaseball/article/421/0009354730"
   }
  ]
 }
