@@ -240,10 +240,10 @@ function celebrate(g) {
 
 // 자동 업데이트가 멈췄는지: 하루 세 번 도니까 30시간 넘게 성공이 없으면 알린다
 const STALE_H = 30;
-const JOB_NAME = { results: '경기 결과', standings: '순위', players: '선수 기록', box: '박스스코어', push: '알림 보내기' };
+const JOB_NAME = { results: '경기 결과', standings: '순위', players: '선수 기록', box: '박스스코어', push: '알림 보내기', news: '소식' };
 const hoursSince = t => t ? (Date.now() - new Date(t)) / 36e5 : Infinity;
 const hm = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const shortTime = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const shortTime = hm;
 function staleText() {
   const u = S.upd;
   if (!u) return '';
@@ -975,7 +975,7 @@ function renderStats() {
     <section class="hero fam">
       <div class="shine" aria-hidden="true"></div>
       <div class="row between">
-        <div><div class="eyebrow gold">FAMILY TOGETHER</div><div style="font-size:16px;font-weight:900;margin-top:4px">모두 함께 간 날</div>
+        <div><div class="eyebrow gold">ALL TOGETHER</div><div style="font-size:16px;font-weight:900;margin-top:4px">모두 함께 간 날</div>
           <div class="hero-sub">${togR.n}경기 · ${wl(togR)}</div>
           ${togR.pct != null && team.pct != null ? `<div class="small gold" style="margin-top:6px;font-weight:700">팀 전체 ${pct(team)}보다 ${togR.pct >= team.pct ? '+' : ''}${(togR.pct - team.pct).toFixed(3).replace('0.', '.')}</div>` : ''}</div>
         <div style="text-align:right">${mImg(togR.pct != null && togR.pct >= .5 ? 'a2' : 'sd2', 'fam-m')}<div class="num glow">${pct(togR)}</div>${togR.pct != null && togR.pct >= .5 ? '<div class="small gold" style="font-weight:700">승리 요정 ✦</div>' : ''}</div>
@@ -1103,7 +1103,7 @@ function renderNews() {
   $('#view').innerHTML = `
     ${media.length ? `<div class="ptabs"><button data-ntab="media" class="${tab === 'media' ? 'on' : ''}">기사</button><button data-ntab="club" class="${tab === 'club' ? 'on' : ''}">구단 소식</button></div>` : '<div class="fav-head"><b>구단 소식</b></div>'}
     <div class="card nlist pswipe ${S.slide || ''}">${list.map(x => newsItem(x, tab === 'club')).join('')}</div>
-    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : (media[0]?.naver ? '출처: 네이버 뉴스' : '출처: 각 언론사') + ' · 누르면 미리보기가 열려요'} · ${new Date(N.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</p>`;
+    <p class="small muted" style="text-align:center">${tab === 'club' ? '출처: 키움 히어로즈 공식 홈페이지' : (media[0]?.naver ? '출처: 네이버 뉴스' : '출처: 각 언론사') + ' · 누르면 미리보기가 열려요'} · ${hm(N.updatedAt)} 기준</p>`;
 }
 
 function renderStandings() {
@@ -1115,7 +1115,7 @@ function renderStandings() {
     return;
   }
   $('#view').innerHTML = `<div class="card">
-    <div class="row between"><h2 style="margin:0">KBO 팀 순위</h2><span class="small muted">${new Date(st.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</span></div>
+    <div class="row between"><h2 style="margin:0">KBO 팀 순위</h2><span class="small muted">${hm(st.updatedAt)} 기준</span></div>
     ${st.season && st.season !== SEASON ? `<p class="small muted">※ ${st.season}시즌 순위입니다 (${SEASON}시즌 개막 전)</p>` : ''}
     <div style="height:8px"></div>
     <table>
@@ -1344,7 +1344,7 @@ function renderPlayers() {
         <b class="pname"><span class="num">#${no(p)}</span>${esc(p.name)}</b>
         <strong class="num">${esc(show(p, sort))}</strong><small>${sort}</small>
       </button>`).join('')}</div>
-    <div class="row between plist-head"><b>${isHit ? '타자' : '투수'} ${list.length}명</b><span class="small muted">${note ? note + ' · ' : ''}${new Date(P.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 기준</span></div>
+    <div class="row between plist-head"><b>${isHit ? '타자' : '투수'} ${list.length}명</b><span class="small muted">${note ? note + ' · ' : ''}${hm(P.updatedAt)} 기준</span></div>
     <div class="card plist">${list.map((p, i) => `
       <button class="prow ${p.left ? 'left' : ''}" data-pid="${esc(p.id)}">
         <div class="ptop">
@@ -1415,8 +1415,8 @@ function renderSettings() {
     ${familyCards('group')}
     <div class="card"><h2>디자인</h2>
       <div class="seg">
-        <button data-theme-set="light" class="${prefs.theme !== 'dark' ? 'on' : ''}">☀︎ 라이트 (아이보리 골드)</button>
-        <button data-theme-set="dark" class="${prefs.theme === 'dark' ? 'on' : ''}">☾ 다크 (버건디 골드)</button>
+        <button data-theme-set="light" class="${prefs.theme !== 'dark' ? 'on' : ''}">☀︎ 라이트</button>
+        <button data-theme-set="dark" class="${prefs.theme === 'dark' ? 'on' : ''}">☾ 다크</button>
       </div>
       <div class="lbl2" style="margin-top:14px">마스코트 (턱돌이·동글이)</div>
       <div class="seg">
@@ -1437,7 +1437,7 @@ function renderSettings() {
     </div>
     <div class="card"><h2>자동 업데이트</h2>
       <p class="small">경기 결과와 KBO 순위는 매일 밤 자동으로 가져와요. 직접 입력한 결과가 있으면 그게 우선이에요.</p>
-      <p class="small muted">마지막 확인: ${S.upd?.checkedAt ? new Date(S.upd.checkedAt).toLocaleString('ko-KR') : '아직 없음'}</p>
+      <p class="small muted">마지막 확인: ${S.upd?.checkedAt ? hm(S.upd.checkedAt) : '아직 없음'}</p>
       ${S.upd?.jobs ? `<div class="jobs">${Object.entries(S.upd.jobs).map(([k, j]) => `<div class="job ${j.ok ? 'ok' : hoursSince(j.lastOk) > STALE_H ? 'bad' : 'warn'}"><b>${JOB_NAME[k] || esc(k)}</b><span>${j.ok ? '정상' : '실패'}${j.lastOk ? ` · 마지막 성공 ${shortTime(j.lastOk)}` : ''}</span></div>`).join('')}</div>` : ''}
       ${staleText() ? '<p class="small" style="color:var(--lose)">⚠️ KBO 홈페이지가 바뀌었거나 GitHub 자동 실행이 멈췄을 수 있어요. Claude에게 "업데이트가 멈췄어"라고 알려 주세요.</p>' : ''}
       <button class="btn ghost" id="reload">지금 새로고침</button>

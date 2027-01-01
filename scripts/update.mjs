@@ -457,7 +457,7 @@ async function sendPush() {
 
 /* ---------------- 소식: 언론 기사(네이버 스포츠, 제목·링크만) + 구단 소식(히어로즈 공식 홈페이지) ---------------- */
 const HEROES = 'https://heroesbaseball.co.kr';
-const unesc = t => String(t ?? '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const unesc = t => String(t ?? '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/\s+/g, ' ').trim();
 async function clubNews() {
   let html = '';
   for (let k = 0; k < 5 && !html.includes('view.do?num='); k++) {  // 가끔 503 이 와서 몇 번 다시 시도
